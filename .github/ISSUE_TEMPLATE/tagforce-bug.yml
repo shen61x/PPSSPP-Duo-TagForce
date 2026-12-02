@@ -1,0 +1,63 @@
+name: TagForce-Duo bug report
+description: Something in TagForce-Duo (Tag Force 3 companion, APK org.tagforceduo.android) does not work.
+title: "[Bug] "
+labels: ["bug", "tagforce"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This is the issue tracker of the **unofficial** TagForce-Duo fork. Problems with PPSSPP or PPSSPP-Duo themselves belong to those projects.
+        Please do not attach game files, saves, save states or screenshots of copyrighted game graphics beyond what is needed to show the problem.
+  - type: input
+    id: version
+    attributes:
+      label: TagForce-Duo version
+      description: Settings → System → Version (for example "0.3.1 (b7a23b585c1f)")
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device and Android version
+      placeholder: AYN Thor, Android 13
+    validations:
+      required: true
+  - type: input
+    id: game
+    attributes:
+      label: Game ID and disc version
+      placeholder: ULES01183 1.02
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Duel view (lower screen)
+        - Duo field / 16:9 (upper screen)
+        - Duel speed / 60 FPS
+        - Deck recipes
+        - Game aids
+        - Saves (import/export)
+        - Cocoon or other frontend
+        - Installation / update
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected and actual behaviour
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Log (optional)
+      description: "`adb logcat -d -s PPSSPPDuo:*` around the problem"
+      render: text

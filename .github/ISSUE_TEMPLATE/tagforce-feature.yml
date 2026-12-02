@@ -1,0 +1,22 @@
+name: TagForce-Duo feature request
+description: An idea for the Tag Force 3 companion.
+title: "[Idea] "
+labels: ["enhancement", "tagforce"]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like?
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why, and in which situation in the game?
+  - type: checkboxes
+    id: rules
+    attributes:
+      label: Scope
+      options:
+        - label: The idea does not need game files to be distributed and does not reveal hidden information of the opponent.
+          required: true

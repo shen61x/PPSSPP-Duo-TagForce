@@ -1,0 +1,50 @@
+# Manual, unsigned test build of the TagForce-Duo APK. It checks that the published source builds; the
+# APK is NOT signed and cannot update an installed release. Release APKs are signed by the maintainer
+# with a key that is never stored on GitHub (tagforce/RELEASING.md). Untested on GitHub runners so far.
+name: TagForce-Duo unsigned APK (manual)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    env:
+      NDK_VERSION: 29.0.14206865
+      CMAKE_VERSION: 3.31.6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - name: Pinned submodules needed by the Android build
+        run: |
+          git submodule update --init --recursive --depth 1 --jobs 4 -- \
+            assets/debugger ext/OpenXR-SDK ext/SPIRV-Cross ext/aemu_postoffice ext/armips ext/cpu_features \
+            ext/discord-rpc ext/freetype ext/glslang ext/libadrenotools ext/libchdr ext/lua ext/miniupnp \
+            ext/nanosvg ext/rapidjson ext/rcheevos ext/zstd ffmpeg
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Android SDK packages
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;37.0.0" \
+            "ndk;$NDK_VERSION" "cmake;$CMAKE_VERSION"
+      - name: Build (unsigned)
+        run: |
+          ./gradlew --no-daemon -Pandroid.builder.sdkDownload=false \
+            "-PtagforceSourceId=$(git rev-parse --short=12 HEAD)" :android:assembleDuoOptimized
+          apk=android/build/outputs/apk/duo/optimized/android-duo-optimized-unsigned.apk
+          name="TagForce-Duo-$(git rev-parse --short=12 HEAD)-arm64-unsigned.apk"
+          mv "$apk" "$name"
+          sha256sum "$name" | tee "$name.sha256"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tagforce-duo-unsigned-apk
+          path: TagForce-Duo-*-unsigned.apk*
+          retention-days: 14

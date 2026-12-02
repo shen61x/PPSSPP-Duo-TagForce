@@ -1,0 +1,63 @@
+# Building TagForce-Duo
+
+The release APK is built on Fedora Linux x86-64 with exactly these tools:
+
+| Tool | Version |
+|---|---|
+| JDK | Eclipse Temurin 17.0.21.1+2 |
+| Android SDK platform / build tools | android-37.0 / 37.0.0 |
+| Android NDK | 29.0.14206865 |
+| CMake | 3.31.6 |
+| Gradle / Android Gradle Plugin | 9.7.1 (wrapper) / 9.4.1 |
+
+Only `arm64-v8a` is built (`DuoOptimized` variant, no debugging).
+
+## 1. Source
+
+```bash
+git clone https://github.com/shen61x/PPSSPP-Duo-TagForce.git
+cd PPSSPP-Duo-TagForce
+# Check that a tag holds the released source: the result must equal "source tree" in its release notes.
+python3 tagforce/tools/check-publication.py . --source-tree tagforce-v0.3.1    # 434a5ce83c2ba6cded322845b1f23c2041b150b9
+git checkout tagforce-v0.3.1            # or the tag of the release you want to rebuild
+git submodule update --init --recursive --depth 1 -- \
+    assets/debugger ext/OpenXR-SDK ext/SPIRV-Cross ext/aemu_postoffice ext/armips ext/cpu_features \
+    ext/discord-rpc ext/freetype ext/glslang ext/libadrenotools ext/libchdr ext/lua ext/miniupnp \
+    ext/nanosvg ext/rapidjson ext/rcheevos ext/zstd ffmpeg
+```
+
+The "source tree" is the repository content without the publication files (`tagforce/`, our own `.github` files and the marked `.gitignore` block), i.e. exactly PPSSPP-Duo `duo-v0.13.0` plus the TagForce-Duo patches the APK was built from.
+
+## 2. Build
+
+```bash
+export JAVA_HOME=/path/to/temurin-17.0.21.1+2
+export ANDROID_HOME=/path/to/Android/Sdk
+./gradlew --no-daemon -Pandroid.builder.sdkDownload=false \
+    -PtagforceSourceId="$(git rev-parse --short=12 HEAD)" :android:assembleDuoOptimized
+```
+
+Result: `android/build/outputs/apk/duo/optimized/android-duo-optimized-unsigned.apk`. The official builds pass the first 12 characters of the patch SHA-256 as `tagforceSourceId` (shown in Settings → System → Version), so that value differs in your build.
+
+## 3. Sign with your own key
+
+```bash
+bt="$ANDROID_HOME/build-tools/37.0.0"
+"$bt/zipalign" -P 16 -f 4 android/build/outputs/apk/duo/optimized/android-duo-optimized-unsigned.apk aligned.apk
+"$bt/apksigner" sign --ks your-key.p12 --ks-type PKCS12 --ks-key-alias your-alias --out TagForce-Duo-custom-arm64.apk aligned.apk
+"$bt/apksigner" verify --print-certs TagForce-Duo-custom-arm64.apk
+```
+
+An APK signed with your own key cannot update an installed official release (Android refuses a different certificate). Export your Tag Force 3 saves, uninstall, then install your build.
+
+## Maintainer build
+
+The maintainer builds releases with `tagforce/tools/build-fedora.sh --auto`, which reconstructs this exact source from the released patches, checks patch checksums, pinned submodules, the NDK used by CMake, manifest, permissions, ABI, JNI symbols, version, signing certificate (same as all previous releases) and that the APK contains no game data, then copies `TagForce-Duo-<version>-arm64.apk` to `~/Downloads`. The script expects the development layout of the TagForce-Duo project (`patches/`, `.local/`); see `RELEASING.md`.
+
+## Tests
+
+```bash
+JAVA_HOME=/path/to/jdk-17 tagforce/tools/ci-tests.sh
+```
+
+Runs the host tests without game data, as GitHub Actions does.

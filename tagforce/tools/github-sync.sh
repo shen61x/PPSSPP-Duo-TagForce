@@ -7,10 +7,11 @@
 #       One commit "TagForce-Duo VERSION" whose source tree is exactly duo-v0.13.0 + both patches of
 #       PATCH_DIR (default patches/, checked against SHA256SUMS.txt); the publication files already
 #       in the repository stay. No commit when the source is unchanged.
-#   tools/github-sync.sh files REPO
+#   tools/github-sync.sh files REPO [MESSAGE_FILE]
 #       Copies publish/github to .github, publish/tagforce plus docs, cocoon, tools and tests to
 #       tagforce/, gives the copies neutral wording (publish/sanitize.py), updates the marked
-#       .gitignore block, checks everything and commits if changed.
+#       .gitignore block, checks everything and commits if changed (MESSAGE_FILE: own commit text;
+#       README screenshots come from publish/tagforce/screenshots, made by publish/prepare-screenshots.py).
 #   tools/github-sync.sh check REPO [PATCH_DIR]
 #       Publication check of HEAD (private data, game data, keys, binaries, commit metadata) and,
 #       with PATCH_DIR, that the source outside the publication files equals base + patches.
@@ -173,6 +174,11 @@ files)
         exit 0
     fi
     run_check "" "$(git write-tree)" || { git reset -q; git checkout -q -- .; git clean -qfd -- tagforce .github; die "Prüfung fehlgeschlagen, nichts übernommen."; }
+    if [[ -n ${3:-} ]]; then
+        { cat -- "$3"; printf '%s\n' "$trailer"; } | git commit -q -F -
+        printf 'Commit %s: %s\n' "$(git rev-parse --short=12 HEAD)" "$(head -1 -- "$3")"
+        exit 0
+    fi
     git commit -q -F - <<EOF
 TagForce-Duo: project files (README, docs, CI, tools, tests)
 

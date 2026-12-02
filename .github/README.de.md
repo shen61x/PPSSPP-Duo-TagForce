@@ -10,6 +10,26 @@ Oben läuft das PSP-Spiel unverändert. Unten zeigt der Begleiter, was das Spiel
 
 English version: [README.md](README.md)
 
+## Screenshots
+
+<p align="center">
+  <img src="../tagforce/screenshots/duel-hd-card-view.png" width="480" alt="Duell auf dem AYN Thor: oben das Duellfeld in 16:9, unten die ausgewählte Karte mit HD-Bild und vollständigem Text">
+</p>
+<p align="center"><sub><b>Duellansicht.</b> Oben zeichnet das Spiel das Duellfeld selbst in echtem 16:9. Unten die ausgewählte Karte mit HD-Bild und vollständigem Text aus deiner eigenen Disc, beide Lebenspunkte, Spielzug und Phase. Duellgeschwindigkeit 2× mit 60 FPS.</sub></p>
+
+<table>
+  <tr>
+    <td width="50%" align="center"><img src="../tagforce/screenshots/deck-recipes-characters.png" width="380" alt="Deck-Rezepte nach Charakteren mit Vorschau von Jaden Yuki und Statuszeile nach einer Deckübernahme"></td>
+    <td width="50%" align="center"><img src="../tagforce/screenshots/deck-recipes-deck-list.png" width="380" alt="Die zehn Decks von Jaden Yuki als Kartenraster mit Deckvorschau"></td>
+  </tr>
+  <tr>
+    <td valign="top"><sub><b>Deck-Rezepte nach Charakteren.</b> Die Rezepte des Spiels mit einer Vorschau je Charakter. Die Statuszeile unten bestätigt eine <b>Deckübernahme</b>: „Jaden Yuki 10“ ist das aktuelle Deck, das bisherige Deck liegt gesichert in Rezeptplatz 5.</sub></td>
+    <td valign="top"><sub><b>Decks eines Charakters.</b> Kartenraster, Größen von Haupt-, Extra- und Sidedeck, Monster, Zauber und Fallen sowie der eigene Bestand. Oben das Spielfeld des Storymodus (hier mit der Spielhilfe „DP auf Maximum“).</sub></td>
+  </tr>
+</table>
+
+<sub>Screenshots von TagForce-Duo 0.3.2 (noch nicht veröffentlicht) auf dem AYN Thor mit deutscher Oberfläche. Die sichtbaren Spielgrafiken gehören ihren Rechteinhabern und dienen nur der Veranschaulichung der Software; sie sind weder Teil der Software dieses Repositorys noch der APK, die keine Spieldateien enthalten.</sub>
+
 ## Stand
 
 | Version | Stand |

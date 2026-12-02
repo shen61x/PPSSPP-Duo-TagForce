@@ -10,6 +10,26 @@ The PSP game runs unchanged on the upper screen. The lower screen shows what the
 
 Deutsche Fassung: [README.de.md](README.de.md)
 
+## Screenshots
+
+<p align="center">
+  <img src="../tagforce/screenshots/duel-hd-card-view.png" width="480" alt="Duel on the AYN Thor: the duel field in 16:9 on the upper screen, the selected card with HD artwork and full text on the lower screen">
+</p>
+<p align="center"><sub><b>Duel view.</b> Upper screen: the game draws the duel field itself in true 16:9. Lower screen: the selected card with HD artwork and its full text from your own disc, both life points, turn and phase. Duel speed 2× with 60 FPS.</sub></p>
+
+<table>
+  <tr>
+    <td width="50%" align="center"><img src="../tagforce/screenshots/deck-recipes-characters.png" width="380" alt="Deck recipes grouped by character, with a preview of Jaden Yuki and a status line after a deck takeover"></td>
+    <td width="50%" align="center"><img src="../tagforce/screenshots/deck-recipes-deck-list.png" width="380" alt="The ten decks of Jaden Yuki as a card grid with a deck preview"></td>
+  </tr>
+  <tr>
+    <td valign="top"><sub><b>Deck recipes by character.</b> The game's recipes with a preview of each character. The status line at the bottom confirms a <b>deck takeover</b>: "Jaden Yuki 10" became the current deck and the previous deck was saved to recipe slot 5.</sub></td>
+    <td valign="top"><sub><b>Decks of a character.</b> Card art grid, main/extra/side deck sizes, monster, spell and trap counts and how many of the cards you already own. Upper screen: the story mode field (here with the game aid "DP to maximum").</sub></td>
+  </tr>
+</table>
+
+<sub>Screenshots of TagForce-Duo 0.3.2 (not yet released) on the AYN Thor with the German interface. The game graphics visible in them belong to their rights holders and are shown only to illustrate the software; they are not part of this repository's software or of the APK, which contain no game files.</sub>
+
 ## Status
 
 | Version | State |

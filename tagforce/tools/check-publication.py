@@ -26,6 +26,10 @@ FORBIDDEN_NAMES = {'DATA0', 'DATA.BIN', 'ICON0.PNG', 'PIC1.PNG', 'PARAM.SFO', 'B
                    'local.properties', 'keystore.properties', 'signing.properties'}
 FORBIDDEN_PARTS = {'SAVEDATA', 'PPSSPP_STATE', '.local', 'probe', 'fedora-build'}
 MAX_BYTES = 1024 * 1024
+# README screenshots: lossless PNG without any metadata chunk (no EXIF, text or time), at most 3 MiB.
+SCREENSHOT = re.compile(r'^tagforce/screenshots/[a-z0-9-]+\.png$')
+SCREENSHOT_CHUNKS = {b'IHDR', b'PLTE', b'sRGB', b'IDAT', b'IEND'}
+SCREENSHOT_BYTES = 3 * 1024 * 1024
 TEXT_PATTERNS = [
     ('privater Schlüssel', re.compile(r'-----BEGIN [A-Z ]*PRIVATE KEY-----')),
     ('Passwort', re.compile(r'(?i)\b(storePassword|keyPassword|password|passwort)\s*[:=]\s*["\']?[^\s"\'$<{]{4,}')),
@@ -44,6 +48,21 @@ def git(repo, *args, data=None, env=None):
 
 def publication_path(base_paths, path):
     return path.startswith('tagforce/') or path == '.gitignore' or (path.startswith('.github/') and path not in base_paths)
+
+
+def screenshot_problem(data):
+    """None for a PNG that holds only image data, else what is wrong with it."""
+    if len(data) > SCREENSHOT_BYTES:
+        return f'{len(data)} Byte (größer als 3 MiB)'
+    if data[:8] != b'\x89PNG\r\n\x1a\n':
+        return 'kein PNG'
+    pos, kinds = 8, set()
+    while pos + 8 <= len(data):
+        n = int.from_bytes(data[pos:pos + 4], 'big')
+        kinds.add(data[pos + 4:pos + 8])
+        pos += 12 + n
+    extra = kinds - SCREENSHOT_CHUNKS
+    return f'Metadaten-Chunks {sorted(k.decode("latin-1") for k in extra)}' if extra else None
 
 
 def source_tree_of(repo, base, commit):
@@ -111,6 +130,12 @@ def main():
         checked += 1
         parts = path.split('/')
         name = parts[-1]
+        if SCREENSHOT.match(path):
+            data = git(repo, 'cat-file', 'blob', f'{args.tree}:{path}')
+            problem = screenshot_problem(data)
+            if problem:
+                findings.append(f'{path}: {problem}')
+            continue
         suffix = os.path.splitext(name)[1].lower()
         if suffix in FORBIDDEN_SUFFIXES or name in FORBIDDEN_NAMES or FORBIDDEN_PARTS.intersection(parts[:-1]):
             findings.append(f'{path}: Dateityp oder Ort nicht für die Veröffentlichung')
@@ -129,6 +154,19 @@ def main():
             diff = git(repo, 'diff', '--no-renames', '-U0', base, args.tree, '--', path).decode('utf-8', 'replace')
             added = '\n'.join(line[1:] for line in diff.splitlines() if line.startswith('+') and not line.startswith('+++'))
             text_findings(path, added)
+
+    # Images and relative links of our README files must point to files of the same tree.
+    tree_paths = set(git(repo, 'ls-tree', '-r', '--name-only', '--full-tree', args.tree).decode().splitlines())
+    for readme in ('.github/README.md', '.github/README.de.md', 'tagforce/README.md'):
+        if readme not in tree_paths:
+            continue
+        text = git(repo, 'cat-file', 'blob', f'{args.tree}:{readme}').decode('utf-8', 'replace')
+        for target in re.findall(r'(?:src="|\]\()([^"#)]+)', text):
+            if re.match(r'^[a-z]+:|^/', target):
+                continue
+            resolved = os.path.normpath(os.path.join(os.path.dirname(readme), target))
+            if resolved not in tree_paths and not any(p.startswith(resolved + '/') for p in tree_paths):
+                findings.append(f'{readme}: Verweis ohne Datei: {target}')
 
     try:
         commit = git(repo, 'rev-parse', '--verify', '-q', args.tree + '^{commit}').decode().strip()

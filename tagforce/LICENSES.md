@@ -27,4 +27,8 @@ Third-party components inside the APK (for example FFmpeg, glslang, SPIRV-Cross,
 - A few original instruction words of the game's code are part of the source (`TagForce3Profile.java`) so that the emulator can check the exact game version before it changes anything; they are needed for that check and patch, like PPSSPP's own compatibility fixes.
 - Yu-Gi-Oh!, Tag Force and Konami are trademarks of Konami. PSP is a trademark of Sony Interactive Entertainment. AYN and Thor are trademarks of their owner. PPSSPP is the name of Henrik Rydgård's emulator. TagForce-Duo is not affiliated with any of them. The app keeps the label "PPSSPP-Duo" and the original PPSSPP icon from the GPL sources of the upstream projects; it uses its own application id so it never replaces PPSSPP or PPSSPP-Duo.
 
+## Screenshots
+
+`tagforce/screenshots/` holds screenshots of the app running on a device, used on the project page to illustrate the software. The game graphics visible in them belong to their rights holders; they are not licensed under the GPL with this project and are not part of the APK. No game resources were extracted for them; they are unedited screen captures with all metadata removed.
+
 German research notes on licenses and sources: `docs/LIZENZEN.de.md`.

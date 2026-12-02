@@ -10,6 +10,7 @@ Everything of the TagForce-Duo fork that is not part of the emulator source itse
 | `RELEASING.md` | How a version is published (local development repository → build environment → device test → GitHub) |
 | `LICENSES.md` | License obligations, notices, trademarks, game data |
 | `release/` | Release notes per version |
+| `screenshots/` | README screenshots (device screenshots, losslessly re-encoded without metadata) |
 | `cocoon/` | Cocoon platform file and guide (German) |
 | `docs/` | Technical analysis, architecture and license research (German): memory layout, file formats, lab evidence |
 | `tools/` | Development tools: disc reader for your own ISO, libretro lab, analysis helpers, Fedora build script, `ci-tests.sh`, `check-publication.py`, `github-sync.sh` |

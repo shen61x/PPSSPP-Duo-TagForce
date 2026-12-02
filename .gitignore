@@ -177,4 +177,6 @@ tagforce/**/__pycache__/
 /apk/
 TagForce-Duo-*.apk
 TagForce-Duo-*.apk.sha256
+# README screenshots (upstream ignores every folder named "screenshots")
+!tagforce/screenshots/
 # <<< TagForce-Duo

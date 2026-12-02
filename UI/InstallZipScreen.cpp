@@ -126,10 +126,12 @@ void InstallZipScreen::CreateSettingsViews(UI::ViewGroup *parent) {
 		});
 	}
 
+#ifndef TAGFORCE_DUO
 	if (showDeleteCheckbox) {
 		parent->Add(new Spacer(12.0f));
 		parent->Add(new CheckBox(&deleteZipFile_, iz->T("Delete ZIP file")));
 	}
+#endif
 }
 
 void InstallZipScreen::CreateContentViews(UI::ViewGroup *parent) {
@@ -167,6 +169,7 @@ void InstallZipScreen::CreateContentViews(UI::ViewGroup *parent) {
 		}
 
 		if (zipFileInfo_.contents == ZipFileContents::ISO_FILE) {
+#ifndef TAGFORCE_DUO
 			const bool isInDownloads = File::IsProbablyInDownloadsFolder(zipPath_);
 			Path parent;
 			if (!isInDownloads && zipPath_.CanNavigateUp()) {
@@ -178,6 +181,7 @@ void InstallZipScreen::CreateContentViews(UI::ViewGroup *parent) {
 					destFolders_.push_back(g_Config.currentDirectory);
 				}
 			}
+#endif
 			if (!Contains(destFolders_, g_Config.memStickDirectory)) {
 				destFolders_.push_back(g_Config.memStickDirectory);
 			}
@@ -336,7 +340,20 @@ void InstallZipScreen::OnInstall(UI::EventParams &params) {
 	ZipFileTask task;
 	task.url = zipPath_;
 	task.fileName = zipPath_;
+#ifdef TAGFORCE_DUO
+	task.deleteAfter = false;
+	if (zipFileInfo_.contents == ZipFileContents::SAVE_DATA) {
+		Path savedata = GetSysDirectory(DIRECTORY_SAVEDATA);
+		ZipContainer zipFile = ZipOpenPath(zipPath_);
+		bool canImport = zipFile && ZipCanExtractWithoutOverwrite(zipFile, savedata, zipFileInfo_.stripChars, -1);
+		if (!canImport) {
+			System_Toast(GetI18NCategory(I18NCat::INSTALLZIP)->T("Import stopped. Existing saves were preserved."));
+			return;
+		}
+	}
+#else
 	task.deleteAfter = deleteZipFile_;
+#endif
 	task.zipFileInfo = zipFileInfo_;
 	if (!destFolders_.empty() && destFolderChoice_ < destFolders_.size()) {
 		task.destination = destFolders_[destFolderChoice_];

@@ -16,6 +16,7 @@
 // https://github.com/hrydgard/ppsspp and http://www.ppsspp.org/.
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <set>
 #include <cstdint>
@@ -90,6 +91,16 @@ FRect GetScreenFrame(bool ignoreScreenInsets, float pixelWidth, float pixelHeigh
 	}
 
 	return rc;
+}
+
+static std::atomic<uint64_t> g_displaySourceCrop{0};
+
+void SetDisplaySourceCrop(int x, int y, int w, int h) {
+	if (w <= 0 || h <= 0 || x < 0 || y < 0 || x + w > 480 || y + h > 272) {
+		g_displaySourceCrop = 0;
+		return;
+	}
+	g_displaySourceCrop = (uint64_t)x | ((uint64_t)y << 16) | ((uint64_t)w << 32) | ((uint64_t)h << 48);
 }
 
 void CalculateDisplayOutputRect(const DisplayLayoutConfig &config, FRect *rc, float origW, float origH, const FRect &frame, int rotation) {
@@ -696,7 +707,10 @@ void PresentationCommon::RunPostshaderPasses(const DisplayLayoutConfig &config, 
 		frame.w /= 2.0;
 		pixelWidth /= 2;
 	}
-	CalculateDisplayOutputRect(config, &rc_, 480.0f, 272.0f, frame, uvRotation);
+	const uint64_t crop = uvRotation == ROTATION_LOCKED_HORIZONTAL ? g_displaySourceCrop.load() : 0;
+	const float cropX = (float)(crop & 0xFFFF), cropY = (float)((crop >> 16) & 0xFFFF);
+	const float cropW = (float)((crop >> 32) & 0xFFFF), cropH = (float)((crop >> 48) & 0xFFFF);
+	CalculateDisplayOutputRect(config, &rc_, crop ? cropW : 480.0f, crop ? cropH : 272.0f, frame, uvRotation);
 
 	if (!srcTexture_ && !srcFramebuffer_) {
 		// Presenting blank, no need to run post shaders. But we did compute the output rect.
@@ -714,6 +728,14 @@ void PresentationCommon::RunPostshaderPasses(const DisplayLayoutConfig &config, 
 		finalV0 = 0.0f;
 		finalU1 = 1.0f;
 		finalV1 = 1.0f;
+	}
+	if (crop) {
+		// Only the final blit is cropped, post-shader passes still see the whole image.
+		const float fu0 = finalU0, fv0 = finalV0, fu1 = finalU1, fv1 = finalV1;
+		finalU0 = fu0 + (fu1 - fu0) * (cropX / 480.0f);
+		finalU1 = fu0 + (fu1 - fu0) * ((cropX + cropW) / 480.0f);
+		finalV0 = fv0 + (fv1 - fv0) * (cropY / 272.0f);
+		finalV1 = fv0 + (fv1 - fv0) * ((cropY + cropH) / 272.0f);
 	}
 
 	// Our vertex buffer is split into three parts, with four vertices each:

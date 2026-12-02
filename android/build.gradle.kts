@@ -58,12 +58,12 @@ val gitVersionCode =
 		commitsSinceTag
 
 // PPSSPP Duo version. Bump both for every release.
-val duoVersionName = "0.13.0"
-val duoVersionCode = 21
+val duoVersionName = "0.3.1"
+val duoVersionCode = 12
 // Upstream PPSSPP version we're based on (Duo's own tags are "duo-v*", so they don't interfere).
-val duoUpstreamBase = providers.git("merge-base", "HEAD", "origin/master")
-val duoUpstreamVersion = providers.git("describe", "--tags", "--match", "v*", duoUpstreamBase.ifEmpty { "HEAD" })
-	.ifEmpty { duoUpstreamBase.take(8) }.ifEmpty { "unknown" }
+val duoUpstreamVersion = "Duo 0.13.0 / PPSSPP d5e4a819"
+val tagforceSourceId = providers.gradleProperty("tagforceSourceId").orElse("local").get()
+val tagforceMetadataDir = providers.gradleProperty("tagforceMetadataDir").orNull
 
 dependencies {
 	// 1.6.1 is the newest version we can use that won't complain about minSdk version,
@@ -97,9 +97,6 @@ android {
 		getByName("debug") {
 			storeFile = file("debug.keystore")
 		}
-		create("optimized") {
-			storeFile = file("debug.keystore")
-		}
 		if (project.hasProperty("RELEASE_STORE_FILE")) {
 			create("release") {
 				storeFile = file(project.property("RELEASE_STORE_FILE") as String)
@@ -111,6 +108,7 @@ android {
 	}
 
 	compileSdk = 37
+	buildToolsVersion = "37.0.0"
 	ndkVersion = "29.0.14206865"
 
 	compileOptions {
@@ -152,8 +150,8 @@ android {
 		}
 		create("optimized") {
 			isMinifyEnabled = false
-			isJniDebuggable = true
-			signingConfig = signingConfigs.getByName("debug")
+			isDebuggable = false
+			isJniDebuggable = false
 		}
 		getByName("release") {
 			isMinifyEnabled = false
@@ -168,6 +166,7 @@ android {
 	externalNativeBuild {
 		cmake {
 			path = file("../CMakeLists.txt")
+			version = "3.31.6"
 		}
 	}
 	packaging {
@@ -195,26 +194,34 @@ android {
 		create("legacy") {
 			res.directories.add("legacy/res")
 		}
-		// PPSSPP Duo: dual-screen build (AYN Thor and similar). Own name and icons (started as a
-		// copy of normal/res).
+		// PPSSPP Duo: dual-screen build (AYN Thor and similar). Own name; TagForce-Duo uses the original
+		// PPSSPP launcher icons, adaptive icon and TV banner from normal/res unchanged.
 		create("duo") {
+			res.directories.add("normal/res")
 			res.directories.add("duo/res")
+			manifest.srcFile("duo/AndroidManifest.xml")
+			java.directories.add("duo/src")
+			if (tagforceMetadataDir != null) {
+				assets.directories.add(tagforceMetadataDir)
+			}
 		}
 	}
 	productFlavors {
 		create("duo") {
 			isDefault = true
 			// Separate package so it installs side by side with regular PPSSPP.
-			applicationId = "org.ppsspp.ppssppduo"
+			applicationId = "org.tagforceduo.android"
+			minSdk = 26
 			dimension = "variant"
 			// Duo has its own version, independent of the upstream git tags.
 			versionCode = duoVersionCode
-			versionName = "$duoVersionName (PPSSPP $duoUpstreamVersion)"
+			versionName = "$duoVersionName ($duoUpstreamVersion / $tagforceSourceId)"
 			externalNativeBuild {
 				cmake {
 					arguments.addAll(listOf(
+						"-DTAGFORCE_DUO=ON",
 						"-DANDROID=true",
-						"-DANDROID_PLATFORM=android-21",
+						"-DANDROID_PLATFORM=android-26",
 						"-DANDROID_TOOLCHAIN=clang",
 						"-DANDROID_CPP_FEATURES=",
 						"-DANDROID_STL=c++_shared"

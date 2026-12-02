@@ -55,6 +55,11 @@ void SetOverrideScreenFrame(const Bounds *bounds);
 struct DisplayLayoutConfig;
 void CalculateDisplayOutputRect(const DisplayLayoutConfig &config, FRect *rc, float origW, float origH, const FRect &frame, int rotation);
 
+// Shows only part of the 480x272 PSP image (x, y, w, h in PSP pixels), scaled like a whole image
+// with its own aspect ratio, so nothing is stretched. w or h <= 0 shows the whole image again.
+// Landscape only; ignored with rotation. Thread-safe. Used by game mods on dual-screen devices.
+void SetDisplaySourceCrop(int x, int y, int w, int h);
+
 namespace Draw {
 class Buffer;
 class DrawContext;

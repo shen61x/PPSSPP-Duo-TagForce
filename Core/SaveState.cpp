@@ -148,6 +148,10 @@ int g_screenshotFailures;
 		if (!s)
 			return;
 
+		if (p.mode == p.MODE_READ) {
+			Core_NotifyLifecycle(CoreLifecycle::STATE_LOADING);
+		}
+
 		if (s >= 2) {
 			// This only increments on save, of course (once, not also in the measuring pass.)
 			if (p.mode == p.MODE_WRITE) {
@@ -206,6 +210,10 @@ int g_screenshotFailures;
 		Achievements::DoState(p);
 		// Kernel object destructors might close open files, so do the filesystem last.
 		pspFileSystem.DoState(p);
+
+		if (p.mode == p.MODE_READ && p.error != p.ERROR_FAILURE) {
+			Core_NotifyLifecycle(CoreLifecycle::STATE_LOADED);
+		}
 	}
 
 	void Enqueue(const SaveState::Operation &op) {

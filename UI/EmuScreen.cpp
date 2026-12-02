@@ -567,7 +567,7 @@ void EmuScreen::sendMessage(UIMessage message, const char *value) {
 		bootIsReset_ = true;
 		RecreateViews();
 		_dbg_assert_(coreState == CORE_POWERDOWN);
-		if (!PSP_InitStart(PSP_CoreParameter())) {
+		if (!PSP_InitStart(PSP_CoreParameter(), true)) {
 			bootPending_ = false;
 			WARN_LOG(Log::Loader, "Error resetting");
 			screenManager()->switchScreen(new MainScreen());
@@ -1789,7 +1789,7 @@ ScreenRenderFlags EmuScreen::RunEmulation(bool skipBufferEffects) {
 			bootIsReset_ = true;
 			RecreateViews();
 			_dbg_assert_(coreState == CORE_POWERDOWN);
-			if (!PSP_InitStart(PSP_CoreParameter())) {
+			if (!PSP_InitStart(PSP_CoreParameter(), true)) {
 				bootPending_ = false;
 				WARN_LOG(Log::Loader, "Error resetting");
 				screenManager()->switchScreen(new MainScreen());

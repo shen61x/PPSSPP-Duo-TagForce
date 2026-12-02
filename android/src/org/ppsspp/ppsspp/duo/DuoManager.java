@@ -2,7 +2,9 @@ package org.ppsspp.ppsspp.duo;
 
 import android.app.Activity;
 import android.app.ActivityOptions;
+import android.content.ComponentCallbacks2;
 import android.content.Context;
+import android.content.res.Configuration;
 import android.content.Intent;
 import android.hardware.display.DisplayManager;
 import android.os.Build;
@@ -23,7 +25,7 @@ import java.util.Set;
 //
 // The Presentation is shown between onStart and onStop. It survives onPause, so a dialog or a
 // permission prompt on the main screen doesn't blank the second one.
-public final class DuoManager implements DisplayManager.DisplayListener, DuoPresentation.Listener {
+public final class DuoManager implements DisplayManager.DisplayListener, DuoPresentation.Listener, ComponentCallbacks2 {
 	private static final String TAG = "PPSSPPDuo";
 	// Display events come in bursts (added, then changed a few times while the panel powers up).
 	private static final long REFRESH_DEBOUNCE_MS = 300;
@@ -55,6 +57,7 @@ public final class DuoManager implements DisplayManager.DisplayListener, DuoPres
 		this.displayManager = (DisplayManager)activity.getSystemService(Context.DISPLAY_SERVICE);
 		this.settings = new DuoSettings(activity);
 		this.mods = DuoModRegistry.createAll();
+		activity.getApplication().registerComponentCallbacks(this);
 	}
 
 	public void onStart() {
@@ -88,7 +91,24 @@ public final class DuoManager implements DisplayManager.DisplayListener, DuoPres
 		}
 	}
 
+	@Override
+	public void onTrimMemory(int level) {
+		for (DuoMod mod : mods) {
+			mod.onTrimMemory(level);
+		}
+	}
+
+	@SuppressWarnings("deprecation")
+	@Override
+	public void onLowMemory() {
+		onTrimMemory(TRIM_MEMORY_COMPLETE);
+	}
+
+	@Override
+	public void onConfigurationChanged(Configuration configuration) {}
+
 	public void onDestroy() {
+		activity.getApplication().unregisterComponentCallbacks(this);
 		onStop();
 	}
 

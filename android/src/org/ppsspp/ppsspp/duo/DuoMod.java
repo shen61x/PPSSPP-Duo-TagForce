@@ -18,6 +18,10 @@ public abstract class DuoMod {
 
 	public abstract String getTitle(Context context);
 
+	public String getTitle(Context context, DuoStatus status) {
+		return getTitle(context);
+	}
+
 	// Shown in the settings page.
 	public String getDescription(Context context) {
 		return "";
@@ -33,6 +37,11 @@ public abstract class DuoMod {
 	public abstract View onCreateView(DuoModContext host);
 
 	public void onDestroyView() {}
+
+	// Also called for inactive mods, so they can release resources from the previous disc.
+	public void onDiscChanged(long generation) {}
+
+	public void onTrimMemory(int level) {}
 
 	// Called after onCreateView and then every getStatusIntervalMs() while the mod is active.
 	public void onStatus(DuoStatus status) {}

@@ -135,7 +135,7 @@ public final class TagForceMod extends DuoMod {
 
 	private final Map<Integer, Card> cache = new LinkedHashMap<Integer, Card>(16, 0.75f, true) {
 		@Override
-		protected boolean removeEldestEntry(Entry<Integer, Card> eldest) {
+		protected boolean removeEldestEntry(Map.Entry<Integer, Card> eldest) {
 			return size() > CACHE_SIZE;
 		}
 	};

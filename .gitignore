@@ -152,3 +152,29 @@ RAPrefs_PPSSPP.cfg
 cmake-build-*/
 
 /.vscode/
+# >>> TagForce-Duo: never commit game data, saves, dumps, keys or local build state
+*.iso
+*.cso
+*.chd
+*.pbp
+*.ehp
+*.cip
+*.ram
+*.state
+*.ppst
+*.p12
+*.pfx
+*.jks
+*.keystore
+!android/debug.keystore
+keystore.properties
+signing.properties
+SAVEDATA/
+PPSSPP_STATE/
+.local/
+tagforce/.local/
+tagforce/**/__pycache__/
+/apk/
+TagForce-Duo-*.apk
+TagForce-Duo-*.apk.sha256
+# <<< TagForce-Duo

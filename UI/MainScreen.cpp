@@ -308,6 +308,11 @@ void MainScreen::CreateMainButtons(UI::ViewGroup *parent, bool portrait) {
 	parent->Add(portrait ? new Choice(ImageID("I_GEAR"), portrait ? new LinearLayoutParams() : nullptr) : new Choice(mm->T("Game Settings", "Settings")))->OnClick.Handle(this, &MainScreen::OnGameSettings);
 	parent->Add(portrait ? new Choice(ImageID("I_INFO"), portrait ? new LinearLayoutParams() : nullptr) : new Choice(mm->T("About PPSSPP")))->OnClick.Handle(this, &MainScreen::OnCredits);
 
+#ifdef TAGFORCE_DUO
+	parent->Add(portrait ? new Choice(ImageID("I_FOLDER_UPLOAD"), new LinearLayoutParams()) : new Choice(mm->T("Tag Force 3 Saved Data")))
+		->OnClick.Add([](UI::EventParams &) { System_Notify(SystemNotification::TAGFORCE_SAVEDATA); });
+#endif
+
 	if (!portrait) {
 		parent->Add(new Choice(mm->T("www.ppsspp.org")))->OnClick.Handle(this, &MainScreen::OnPPSSPPOrg);
 	}

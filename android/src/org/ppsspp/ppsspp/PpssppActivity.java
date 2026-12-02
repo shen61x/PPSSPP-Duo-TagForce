@@ -33,6 +33,7 @@ import android.os.Environment;
 import android.os.PowerManager;
 import android.provider.MediaStore;
 import android.text.InputType;
+import android.content.ActivityNotFoundException;
 import android.util.Log;
 import android.view.Gravity;
 import android.view.HapticFeedbackConstants;
@@ -669,7 +670,11 @@ public class PpssppActivity extends AppCompatActivity implements SensorEventList
 		String shortcutParam = parseIntent(getIntent());
 		if (shortcutParam != null) {
 			Log.i(TAG, "Found Shortcut Parameter in data, passing on: " + shortcutParam);
-			setShortcutParam(shortcutParam);
+			// TagForce-Duo started with a game by a frontend (Cocoon and others): the pause menu's exit
+			// leaves the app, so Android returns to the frontend (PPSSPP's own --pause-menu-exit). Only
+			// for the first start's command line; a running app gets the plain path below.
+			boolean frontend = "duo".equals(BuildConfig.FLAVOR) && getIntent().getData() != null;
+			setShortcutParam(frontend ? shortcutParam + " --pause-menu-exit" : shortcutParam);
 		}
 
 		String achievementsHostOverride = AchievementsHostOverrideReceiver.getAchievementsHostOverride(this);
@@ -1554,6 +1559,17 @@ public class PpssppActivity extends AppCompatActivity implements SensorEventList
 				Log.e(TAG, e.toString());
 				return false;
 			}
+		} else if (command.equals("tagforce_savedata")) {
+			if ("org.tagforceduo.android".equals(getPackageName())) {
+				Intent transfer = new Intent().setClassName(this, "org.ppsspp.ppsspp.savedata.TagForceSaveActivity");
+				transfer.putExtra("tagforce_language", params);
+				try {
+					startActivity(transfer);
+				} catch (ActivityNotFoundException e) {
+					Log.e(TAG, "Tag Force save transfer is missing from this package: " + e);
+					return false;
+				}
+			}
 		} else if (command.equals("browse_file") || command.equals("browse_file_audio") || command.equals("browse_file_zip")) {
 			try {
 				int requestId = Integer.parseInt(params);
@@ -1587,7 +1603,10 @@ public class PpssppActivity extends AppCompatActivity implements SensorEventList
 				int requestId = Integer.parseInt(params);
 				Log.i(TAG, "browse_folder request ID: " + requestId);
 				Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
-				intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+				intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+				if (!"org.tagforceduo.android".equals(getPackageName())) {
+					intent.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+				}
 				intent.addFlags(Intent.FLAG_GRANT_PREFIX_URI_PERMISSION);
 				intent.addFlags(Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
 				intent.putExtra(Intent.EXTRA_LOCAL_ONLY, true);  // Only allow local folders.

@@ -25,5 +25,8 @@
 // - a status snapshot and mod-requested memory ranges are copied on the emu thread, between frames,
 //   so the UI thread never touches emulator state directly.
 
+// Register lifecycle observation before starting the emulator.
+void DuoBridge_Init();
+
 // Emu thread, after every NativeFrame().
 void DuoBridge_OnFrame();

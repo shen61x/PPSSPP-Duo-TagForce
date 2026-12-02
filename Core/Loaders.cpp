@@ -382,6 +382,7 @@ bool UmdReplace(const Path &filepath, FileLoader **fileLoader, std::string &erro
 		return false;
 		break;
 	}
+	Core_NotifyLifecycle(CoreLifecycle::DISC_REPLACED);
 	return true;
 }
 

@@ -15,6 +15,7 @@ public final class DuoStatus {
 	public final String state;
 	// Emulation halted without a menu (pause-no-menu, debugger).
 	public final boolean stepping;
+	public final String language;
 	public final String gameId;
 	// DISC_VERSION from PARAM.SFO, e.g. "1.00". Memory layouts differ between versions.
 	public final String discVersion;
@@ -24,6 +25,7 @@ public final class DuoStatus {
 	public final float fps;
 	public final float actualFps;
 	public final boolean fastForward;
+	public final boolean networking;  // WLAN enabled for the running game (network play possible).
 	public final int fpsLimit;  // 0 = normal, 1 = custom 1, 2 = custom 2, ...
 	public final int slot;
 	public final int slotCount;
@@ -31,10 +33,13 @@ public final class DuoStatus {
 	public final String slotDate;
 	public final int iconGeneration;
 	public final long frame;
+	public final long epoch;
+	public final long discGeneration;
 
 	private DuoStatus() {
 		state = "menu";
 		stepping = false;
+		language = "";
 		gameId = "";
 		discVersion = "";
 		title = "";
@@ -43,6 +48,7 @@ public final class DuoStatus {
 		fps = 0;
 		actualFps = 0;
 		fastForward = false;
+		networking = false;
 		fpsLimit = 0;
 		slot = 0;
 		slotCount = 0;
@@ -50,11 +56,14 @@ public final class DuoStatus {
 		slotDate = "";
 		iconGeneration = 0;
 		frame = 0;
+		epoch = 0;
+		discGeneration = 0;
 	}
 
 	private DuoStatus(JSONObject o) {
 		state = o.optString("state", "menu");
 		stepping = o.optBoolean("stepping");
+		language = o.optString("language", "");
 		gameId = o.optString("gameId", "");
 		discVersion = o.optString("discVersion", "");
 		title = o.optString("title", "");
@@ -63,6 +72,7 @@ public final class DuoStatus {
 		fps = (float)o.optDouble("fps", 0);
 		actualFps = (float)o.optDouble("actualFps", 0);
 		fastForward = o.optBoolean("fastForward");
+		networking = o.optBoolean("networking");
 		fpsLimit = o.optInt("fpsLimit");
 		slot = o.optInt("slot");
 		slotCount = o.optInt("slotCount");
@@ -70,6 +80,8 @@ public final class DuoStatus {
 		slotDate = o.optString("slotDate", "");
 		iconGeneration = o.optInt("iconGeneration");
 		frame = o.optLong("frame");
+		epoch = o.optLong("epoch");
+		discGeneration = o.optLong("discGeneration");
 	}
 
 	static DuoStatus parse(String json) {

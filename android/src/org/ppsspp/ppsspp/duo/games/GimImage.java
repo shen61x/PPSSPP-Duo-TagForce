@@ -13,7 +13,7 @@ import java.nio.ByteOrder;
 // u16, u16 format, u16 pixel order (1 = swizzled), u16 width, u16 height, u16 bits per pixel,
 // u16 pitch alignment, ..., and the pixels at +0x1C (relative to the header).
 // Formats: 0 RGB565, 1 RGBA5551, 2 RGBA4444, 3 RGBA8888, 4 index4, 5 index8.
-final class GimImage {
+public final class GimImage {
 	private GimImage() {}
 
 	private static final class Plane {
@@ -21,7 +21,7 @@ final class GimImage {
 	}
 
 	// Returns null if the data isn't a GIM this decoder handles.
-	static Bitmap decode(byte[] file) {
+	public static Bitmap decode(byte[] file) {
 		if (file == null || file.length < 0x30 || file[0] != 'M' || file[1] != 'I' || file[2] != 'G') {
 			return null;
 		}

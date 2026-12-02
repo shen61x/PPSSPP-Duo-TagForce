@@ -86,6 +86,10 @@ public final class MyMod extends DuoMod {
 | `setMemoryWatches(addr[], size[])` / `readMemoryWatch(i)` | Up to 16 ranges of 16 KB, copied every frame. Cleared when the mod is deactivated. |
 | `findMemory(start, end, offsets[], values[], cb)` | Signature scan (u32 values at given offsets), one per frame. Use it instead of fixed addresses so other releases work. |
 | `readGameFile(path, offset, size, cb)` | Up to 1 MB from `disc0:/...`, one request per frame, on the emu thread. |
+| `setModuleWatches(modules[], offsets[], sizes[][, indexOffsets[], indexScales[]])` / `readMemoryWatches(epoch, first, count)` | Watches relative to a loaded module, optionally shifted by `scale * u32[module + indexOffset]` (a slot index the game keeps). Null while a module is missing or after a reset/state load (new epoch). |
+| `setDisplayCrop(rect)` / `setDisplayCropRule(flag, mask, value, rect, nearAge, farAge)` | Main screen shows only part of the 480x272 picture, unstretched (final blit only, all backends). The rule variant is decided on the emu thread every frame from a module flag word, with a window of sample ages for games that show a scene some frames after they set the flag; reset on state load, reset and when the second screen goes inactive. |
+| `setCodePatches(set, module, pointers, offsets, originals, replacements, enabled[, guard, alternates])` / `codePatchState(set)` | Up to 4 patch sets the emu thread keeps in the wanted state every frame and right after a state load (`CoreLifecycle::STATE_LOADED`). A site is code at module + offset (written with JIT invalidation, compared through `Memory::Read_Instruction`) or data at `u32[module + pointer] + offset` (user RAM only). A set changes only as a whole and only while every site holds its original or its replacement word; equal words are guards. `enabled` false or a null module restores the originals. `guard` (module name or null): the set is patched only while that module is loaded too, e.g. main module code during one scene. `alternates` (pairs of site index and word, or null): further known words of a site, the replacements of the set's other variants, so a set can switch variants and accepts a save state made with another one. Never patch a `jal` of a module whose load address you do not check: its target is relocated when the module loads (the main module's words can be relocated exactly from its `.rel.text`). Code is invalidated from the word before each site, because a JIT block ends at its branch and does not cover the delay slot. |
+| `readModuleMemory(address, size, epoch, cb)` / `patchModuleMemory(address, expected, replacement, epoch, cb)` | One-shot read (64 KB) and compare-and-set write, one per frame on the emu thread. A patch writes nothing unless the whole range still equals `expected` and the epoch is current. Only for explicit user actions. |
 | `getStatus()` / `getGameIcon()` | Game ID, title, FPS, speed, save slot, pause state. |
 | `setTabBarVisible(false)` | Full-screen mods. A tap on the top edge or a swipe in from the middle of a side edge shows the tabs for 4 s. |
 | `haptic(view)` | Respects the haptics setting. |
@@ -189,6 +193,86 @@ public final class MyMod extends DuoMod {
   atlas per card, put back together into 78x78), the frame, icons, panels and digits from
   `duel/basic_be.ehp` (see `TagForceMod`). The turn number isn't found yet, and only the DP and
   MP1 phase values were seen.
+- **Duell** (Yu-Gi-Oh! GX Tag Force 3, ULES01183 v1.02): follows the game's visible card info
+  panel. German names and descriptions and 512×512 card art come from the mounted disc.
+  The mod registers two read-only watch ranges relative to the loaded `modduel_draw`
+  module. One watch frame supplies card ID, player LP, turn side and phase. Boot and state
+  loads advance the watch epoch so a stale result can be discarded. Other disc revisions
+  never install those watches. Touch scrolls the text or opens the artwork on the lower screen.
+  Current ATK/DEF: `modduel_draw + 0x95A28` ATK, +4 DEF, +8 the card's category, 0 while the panel
+  card is not on the field (so 0/0 on the field is a real value). Settings (0.2.7) live only on the
+  lower screen in four tabs; the game's own options (+0xFE04..+0xFE06: message speed bits 4-5 of the
+  first byte, card animation bits 3-4, duel effects bit 5 and confirm activation bit 7 of the second,
+  auto draw bit 0, manual placement bit 3 and Destiny Draw bit 4 of the third) are edited one by one
+  outside duels. The card encyclopedia was removed in 0.2.7; the deck database (below) followed in 0.3.0.
+  Optional game functions (all off by default) act on the save work area of the main module
+  `modehsys`: `modehsys + 0x2A1794 + 4 * u32[modehsys + 0x2BD8C0]` (BOOT.BIN accessor at vaddr
+  0x31DC4). Fields: +0x0C play time (1/30 s), +0xFD5C player name, +0xFDFC DP and +0xFE00 DP total
+  (both clamped to 999,999,999 by the add function at 0x50BA0), +0xFE04..+0xFE06 options, +0x11BA8
+  3,553 card records of 4 bytes in ascending card id order (`u16`: bits 8-14 copies, 0x02 new;
+  `u16`: bits 0-1 allowed copies). The game's own Forbidden & Limited list is BOOT.BIN +0x74D0C
+  (114 entries); the whole BOOT.BIN is fingerprinted before any write. More fields: +0xFE0C
+  24-byte character records indexed by character id (2..141 are the 140 story characters; No. 001
+  in the free duel list is id 2), friendship `u16` at +22, setter 0x53E08 clamps to 0..8000;
+  rel_story caps additions per chapter (1000 × chapter, chapter byte at +0x1A270). +0x16604: 48
+  booster records of 42 bytes, byte 0 = 0xAA after story start, bits 0-2 of byte 1 = 0 hidden,
+  1 sold out, 2 on sale (rel_shop re-applies chapter rules on entry). `modshop + 0x2ADF0` is the
+  shop state machine (8 = pack opening animation, 9 = result list; cross there is the game's own
+  "open all packs"); rel_shop.prx is fingerprinted too.
+  "Duo field" (0.2.4): the game itself draws a 16:9 duel. The duel module draws the field around a
+  fixed field centre x = 314 (field viewport `sceGuViewport(2122, 2044, 960, 544)`, 3D to 2D
+  projections with 2122 or 2048.0 + 74.0, layers, banners and cards at 314); 64 code sites of
+  `modduel_draw` move it to x = 240, skip the card panel, the LP bar art and the LP numbers (code that
+  only draws) and put the duellists' pictures in the corners; one data set moves the phase bar
+  layout (EHF resource 0x20003, pointer at `modduel_draw + 0x91C18`, origin at +0x74). Table and
+  check: TagForce-Duo `tools/tf3_wide.py`. The main screen then shows PSP rows 1..270 (exactly
+  16:9) while the module is loaded. If the module holds other code the patches stay off and the
+  0.2.3 crop takes over: PSP x 146-480, y 26-272 while `modduel_draw + 0xA99D0` bits 0-3 == 0111,
+  window 4..6 frames (the picture follows this flag 6 frames later). Result banners (0.3.0): the
+  banner function D+182f0 draws the active result layout (address in D+a6d98) moved by -74, and that
+  layout's full-screen dimming quad (at EHF section header word 10 + 0x48, per banner and language)
+  then ended at x 406; set 3 moves its right edge from 2047 to 2367 units. Data sites can name a
+  section: bits 24..29 of the offset = 1 + index of the header word (`DuoPatch.h`). Current ATK/DEF of the panel
+  card: `modduel_draw + 0x95A28`.
+  "Duel speed" (0.2.6: 1x, 2x, 4x, default 1x; frame rate original or 60 fps at 2x and 4x): the
+  game paces itself in BOOT.BIN `modehsys` (at 0x08804000) + 0x1ED10, once per game frame: GE sync,
+  vblank wait (30 fps mode; the mode word +0x11E9B8 is 30 everywhere, its 60 branch is unused), swap,
+  frame counter at +0x11E9B4. Logic, animations, AI pauses, phase changes and LP counting count these
+  frames (some draw animations also take a constant 1/30 s step), so there is no 60 fps pace at 1x.
+  The patch (set 2, 9 words +0x1ED40..+0x1ED64 without +0x1ED58, `tools/tf3_speed.py`, originals
+  relocated from `.rel.text`, checked against 140 RAM dumps) branches past both waits unless
+  `counter & (N-1) == 0` or a button is held (pad state +0x120918); the 60 fps variants instead wait
+  one vblank per frame (2x) or per second frame (4x), so every computed frame is shown. From
+  +0x1ED68 on, with both waits, their return addresses and both delay slots, the function is
+  unchanged. 0.2.5 also replaced the delay slot of `jal` at +0x1ED38: PPSSPP's JIT blocks end at their
+  branch, so invalidating only the delay slot word left the old block running on the Thor (2x and 4x
+  had no effect, 3x ran unthrottled; the lab missed it because its save/load flush clears the whole
+  JIT cache). The bridge now invalidates from the word before each code site (`DuoPatch.h`), which
+  also covers three 16:9 sites in delay slots. Guard `modduel_mgr`; the variants are alternates of
+  each other. Off while WLAN is enabled. Logcat: "Tag Force 3: duel speed …" on changes and "Tag
+  Force 3: pace … game frames/s (mode …), emulator … vblanks/s … flips/s" every 5 s in a duel. The
+  duel engine's random state is `modduel_eng + 0x24BDCC` (MSVC LCG at +0x1E90AC), seeded once per
+  duel from +0x221590 by `modduel_mgr` with a time-based value.
+  "Deck recipes" (0.3.0 as "deck database", lower screen only, outside duels; a main menu with the deck
+  recipes card, the settings tabs and the duel speed replaces the card sheet between duels; its card
+  stack shows the game's card back, database/cardalbum.ehp :: dmy_card00.gim, 64x64 GIM): BOOT.BIN (file offset = vaddr + 0x54) holds an
+  EHP archive at 0xD3834 with `RCP000.ydc`..`RCP660.ydc` and `recipe_name_?.bin`. YDC: u32
+  0xCCCCCC01, u32, then u16 count + u16 card ids for main, extra and side deck. The loader at 0x583DC
+  only takes recipes 0..461 (0x582DC); the name has the same number. Owners: 126 rows (u32 character,
+  first recipe, count, 0) at vaddr 0x111F28; character names via the route table at 0xA6510 (148
+  bytes, u16 id = variant << 8 | character, +4 internal name, +64 index into `chr_name_?.bin`, EHP at
+  0xFEA04); faces `field/faceicon/mini_bup_<internal name>.gim` (4 × 3 faces of 30 × 40 in a 128 × 128
+  GIM, first neutral). Favourite cards per recipe at 0x1110B8 (u32 count, u32 list). Boosters: 47 rows
+  of (u32 group table, u32, u32) at 0xA2650, a group is (u32 list, u32 count), the lists stored right
+  before their table; names `pack_name_str_?.bin` (EHP at 0x10D5D4). Save: the 192-byte deck block is
+  u32 main, side, extra counts and u16 main[60] at +12, side[15] at +132, extra[15] at +162; the
+  current deck is the 364-byte record at +0x4A34 (name +0x4A40, block +0x4A80; accessor 0x52780),
+  followed by the characters' current decks; 50 user recipes of 372 bytes from +0x20 (u32 used, name
+  at +4, block at +0x54; accessor 0x5200C). Everything is read only; the recipes are parsed from the
+  BOOT.BIN read that the fingerprint needs anyway (TagForce-Duo `tests/TagForce3DeckTest.java`).
+  TagForce-Duo builds use PPSSPP's original launcher icons (android/normal/res) and start a game passed by
+  ACTION_VIEW with `--pause-menu-exit`, so leaving from the pause menu returns to the frontend (Cocoon
+  custom player: `org.tagforceduo.android/org.ppsspp.ppsspp.PpssppActivity`, `game: uri`).
 - **Screen off**: black, tab bar hidden.
 - **Diagnostics**: raw status, display info, memory dump.
 
@@ -200,3 +284,6 @@ Avoided: driving the second screen from the guest's frame present (it froze on p
 second swapchain on the game's queue (needed a vendor frame-pacer workaround on the Thor), tearing
 down GPU objects from the UI thread after a timeout, game-specific code in the renderer, display
 picking by name, no user setting to turn it off, logging enabled by default.
+
+Duo currently builds game mods into the app. Register game integrations in
+`DuoModRegistry.createAll()`.

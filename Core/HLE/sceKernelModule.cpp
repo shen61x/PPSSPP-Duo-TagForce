@@ -2067,6 +2067,26 @@ bool KernelModuleIsLoaded(std::string_view name) {
 	return false;
 }
 
+bool KernelGetModuleMemoryRange(std::string_view name, u32 *start, u32 *size) {
+	const PSPModule *found = nullptr;
+	u32 error;
+	for (SceUID moduleId : loadedModules) {
+		const PSPModule *module = kernelObjects.Get<PSPModule>(moduleId, error);
+		if (module && !module->isFake && equals(name, module->nm.name)) {
+			if (found) {
+				return false;
+			}
+			found = module;
+		}
+	}
+	if (!found || !found->memoryBlockAddr || !found->memoryBlockSize) {
+		return false;
+	}
+	*start = found->memoryBlockAddr;
+	*size = found->memoryBlockSize;
+	return true;
+}
+
 SceUID KernelLoadModule(const std::string &filename, std::string *error_string, bool fromTop) {
 	std::vector<uint8_t> buffer;
 	if (pspFileSystem.ReadEntireFile(filename, buffer) < 0)

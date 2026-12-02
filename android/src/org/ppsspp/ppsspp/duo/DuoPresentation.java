@@ -1,5 +1,6 @@
 package org.ppsspp.ppsspp.duo;
 
+import android.app.AlertDialog;
 import android.app.Presentation;
 import android.content.Context;
 import android.graphics.Bitmap;
@@ -21,6 +22,7 @@ import android.view.ViewConfiguration;
 import android.view.ViewGroup;
 import android.view.Window;
 import android.view.WindowManager;
+import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
@@ -54,6 +56,8 @@ final class DuoPresentation extends Presentation implements DuoModContext {
 		void onDisplayConfigChanged();
 	}
 
+	private final Context inputContext;
+	private AlertDialog textPrompt;
 	private final DuoSettings settings;
 	private final List<DuoMod> mods;
 	private final Listener listener;
@@ -69,6 +73,7 @@ final class DuoPresentation extends Presentation implements DuoModContext {
 	private final Map<DuoMod, TextView> tabs = new HashMap<>();
 	private final Map<Integer, GameFileCallback> fileRequests = new HashMap<>();
 	private final Map<Integer, FindCallback> findRequests = new HashMap<>();
+	private final Map<Integer, MemoryCallback> memoryRequests = new HashMap<>();
 	private TextView settingsTab;
 
 	private DuoMod activeMod;
@@ -90,6 +95,7 @@ final class DuoPresentation extends Presentation implements DuoModContext {
 
 	DuoPresentation(Context outerContext, Display display, DuoSettings settings, List<DuoMod> mods, Listener listener) {
 		super(outerContext, display, android.R.style.Theme_Material_NoActionBar_Fullscreen);
+		inputContext = outerContext;
 		this.settings = settings;
 		this.mods = mods;
 		this.listener = listener;
@@ -248,6 +254,7 @@ final class DuoPresentation extends Presentation implements DuoModContext {
 
 	void onHostPause() {
 		hostPaused = true;
+		closeTextPrompt();
 		DuoNative.nativeReleaseAll();
 		if (activeMod != null) {
 			try {
@@ -270,6 +277,8 @@ final class DuoPresentation extends Presentation implements DuoModContext {
 		}
 	}
 
+	private long discGeneration = -1;
+
 	private final Runnable pollRunnable = new Runnable() {
 		@Override
 		public void run() {
@@ -284,7 +293,11 @@ final class DuoPresentation extends Presentation implements DuoModContext {
 
 	private void poll() {
 		DuoStatus s = DuoStatus.parse(DuoNative.nativeGetStatus());
+		boolean languageChanged = !status.language.equals(s.language);
 		status = s;
+		if (languageChanged) {
+			for (Map.Entry<DuoMod, TextView> tab : tabs.entrySet()) tab.getValue().setText(safeTitle(tab.getKey()));
+		}
 
 		if (s.iconGeneration != iconGeneration) {
 			iconGeneration = s.iconGeneration;
@@ -299,6 +312,12 @@ final class DuoPresentation extends Presentation implements DuoModContext {
 			onGameChanged(s);
 		}
 
+		if (discGeneration != s.discGeneration) {
+			discGeneration = s.discGeneration;
+			for (DuoMod mod : mods) {
+				mod.onDiscChanged(discGeneration);
+			}
+		}
 		pollGameFiles();
 
 		if (activeMod != null) {
@@ -433,6 +452,7 @@ final class DuoPresentation extends Presentation implements DuoModContext {
 	}
 
 	private void deactivateMod() {
+		closeTextPrompt();
 		if (activeMod == null) {
 			return;
 		}
@@ -447,6 +467,10 @@ final class DuoPresentation extends Presentation implements DuoModContext {
 		DuoNative.nativeCancelGameFiles();
 		fileRequests.clear();
 		findRequests.clear();
+		memoryRequests.clear();
+		setDisplayCropRule(null, 0, 0, null, 0, 0);
+		setDisplayCrop(null);
+		for (int set = 0; set < 4; set++) setCodePatches(set, null, null, null, null, null, false);
 		activeMod = null;
 		updateTabHighlight();
 	}
@@ -720,7 +744,7 @@ final class DuoPresentation extends Presentation implements DuoModContext {
 
 	private String safeTitle(DuoMod mod) {
 		try {
-			return mod.getTitle(getContext());
+			return mod.getTitle(getContext(), status);
 		} catch (Throwable t) {
 			return mod.getId();
 		}
@@ -820,6 +844,7 @@ final class DuoPresentation extends Presentation implements DuoModContext {
 
 	private void pollGameFiles() {
 		pollFinds();
+		pollMemory();
 		if (fileRequests.isEmpty()) {
 			return;
 		}
@@ -853,4 +878,127 @@ final class DuoPresentation extends Presentation implements DuoModContext {
 	public byte[] readMemoryWatch(int index) {
 		return DuoNative.nativeGetWatch(index);
 	}
+
+	@Override
+	public boolean setModuleWatches(String[] modules, int[] offsets, int[] sizes) {
+		return DuoNative.nativeSetModuleWatches(modules, offsets, sizes);
+	}
+
+	@Override
+	public byte[] readMemoryFrame(long epoch) {
+		return DuoNative.nativeGetWatchFrame(epoch);
+	}
+
+	@Override
+	public boolean setModuleWatches(String[] modules, int[] offsets, int[] sizes, int[] indexOffsets, int[] indexScales) {
+		return DuoNative.nativeSetIndexedModuleWatches(modules, offsets, sizes, indexOffsets, indexScales);
+	}
+
+	@Override
+	public byte[] readMemoryWatches(long epoch, int first, int count) {
+		return DuoNative.nativeGetWatchRange(epoch, first, count);
+	}
+
+	@Override
+	public boolean readModuleMemory(ModuleAddress address, int size, long epoch, MemoryCallback callback) {
+		return queueMemory(DuoNative.nativeRequestMemoryRead(address.module, address.offset, address.indexOffset,
+			address.indexScale, size, epoch), callback);
+	}
+
+	@Override
+	public boolean patchModuleMemory(ModuleAddress address, byte[] expected, byte[] replacement, long epoch, MemoryCallback callback) {
+		if (expected == null || replacement == null || expected.length != replacement.length) return false;
+		return queueMemory(DuoNative.nativeRequestMemoryPatch(address.module, address.offset, address.indexOffset,
+			address.indexScale, epoch, expected, replacement), callback);
+	}
+
+	// Not cached here: the native side also clears it on its own (state load, reset, inactive),
+	// so mods send the crop they want with every status poll.
+	@Override
+	public void setDisplayCrop(android.graphics.Rect crop) {
+		if (crop == null) DuoNative.nativeSetDisplayCrop(0, 0, 0, 0);
+		else DuoNative.nativeSetDisplayCrop(crop.left, crop.top, crop.width(), crop.height());
+	}
+
+	@Override
+	public boolean setDisplayCropRule(ModuleAddress flag, int mask, int value, android.graphics.Rect crop, int nearAge, int farAge) {
+		if (flag == null || crop == null) {
+			return DuoNative.nativeSetDisplayCropRule(null, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+		}
+		return DuoNative.nativeSetDisplayCropRule(flag.module, flag.offset, mask, value,
+			crop.left, crop.top, crop.width(), crop.height(), nearAge, farAge);
+	}
+
+	@Override
+	public boolean setCodePatches(int set, String module, int[] pointers, int[] offsets, int[] originals,
+			int[] replacements, boolean enabled, String guard, int[] alternates) {
+		return DuoNative.nativeSetCodePatches(set, module, pointers, offsets, originals, replacements, enabled,
+			guard, alternates);
+	}
+
+	@Override
+	public int codePatchState(int set) {
+		return DuoNative.nativeGetCodePatchState(set);
+	}
+
+	private boolean queueMemory(int id, MemoryCallback callback) {
+		if (id == 0) return false;
+		memoryRequests.put(id, callback);
+		return true;
+	}
+
+	private void pollMemory() {
+		if (memoryRequests.isEmpty()) return;
+		for (Integer id : new java.util.ArrayList<>(memoryRequests.keySet())) {
+			byte[] result = DuoNative.nativePollMemory(id);
+			if (result == null) continue;
+			MemoryCallback cb = memoryRequests.remove(id);
+			if (cb == null || activeMod == null) continue;
+			int status = result.length > 0 ? result[0] : MEMORY_UNAVAILABLE;
+			byte[] data = status == MEMORY_OK && result.length > 1 ? java.util.Arrays.copyOfRange(result, 1, result.length) : null;
+			try {
+				cb.onMemory(status, data);
+			} catch (Throwable t) {
+				reportModError(activeMod, t);
+			}
+		}
+	}
+
+	@Override
+	public boolean isMemoryEpochCurrent(long epoch) {
+		return DuoNative.nativeIsWatchEpochCurrent(epoch);
+	}
+
+	@Override
+	public boolean isDiscGenerationCurrent(long generation) {
+		return DuoNative.nativeIsDiscGenerationCurrent(generation);
+	}
+	@Override
+	public void promptForText(String title, String initial, String accept, String cancel, TextCallback callback) {
+		closeTextPrompt();
+		DuoNative.nativeReleaseAll();
+		EditText field = new EditText(inputContext);
+		field.setSingleLine(true);
+		field.setFilters(new android.text.InputFilter[] {new android.text.InputFilter.LengthFilter(160)});
+		field.setText(initial);
+		field.setSelection(field.length());
+		field.requestFocus();
+		AlertDialog dialog = new AlertDialog.Builder(inputContext)
+			.setTitle(title).setView(field)
+			.setPositiveButton(accept, (d, which) -> callback.onText(field.getText().toString().trim()))
+			.setNegativeButton(cancel, null).create();
+		textPrompt = dialog;
+		dialog.setOnDismissListener(d -> { if (textPrompt == dialog) textPrompt = null; });
+		Window window = dialog.getWindow();
+		if (window != null) window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE);
+		dialog.show();
+	}
+
+	@Override
+	public void closeTextPrompt() {
+		AlertDialog dialog = textPrompt;
+		textPrompt = null;
+		if (dialog != null) dialog.dismiss();
+	}
+
 }

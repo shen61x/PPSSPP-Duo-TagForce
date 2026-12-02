@@ -64,7 +64,7 @@ inline bool PSP_IsInited() {
 }
 
 // Call this once, then call PSP_InitUpdate repeatedly to monitor progress.
-bool PSP_InitStart(const CoreParameter &coreParam);
+bool PSP_InitStart(const CoreParameter &coreParam, bool restarting = false);
 
 // Check the return value of this - if Booting, keep calling.
 // If Complete or Failed, handle as appropriate, and stop calling.

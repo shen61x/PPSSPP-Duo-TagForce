@@ -256,6 +256,8 @@ SceUID KernelLoadModule(const std::string &filename, std::string *error_string, 
 // Whether a real (non-HLE-stub) module calling itself this is loaded. Lets a caller tell whether a
 // library is already provided before bringing in another copy of it.
 bool KernelModuleIsLoaded(std::string_view name);
+// Emulation thread only. Resolves a unique real module and its allocated PSP memory range.
+bool KernelGetModuleMemoryRange(std::string_view name, u32 *start, u32 *size);
 
 // Take back out a module we brought in ourselves (the firmware swap in sceUtility). Frees the
 // memory block, which is the point: a game that unloads its video libraries before a level load

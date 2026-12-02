@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" tools:node="remove" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" tools:node="remove" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" tools:node="remove" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove" />
+    <uses-permission android:name="archos.permission.FULLSCREEN.FULL" tools:node="remove" />
+    <uses-permission-sdk-23 android:name="android.permission.CAMERA" tools:node="remove" />
+    <uses-permission-sdk-23 android:name="android.permission.RECORD_AUDIO" tools:node="remove" />
+    <uses-permission-sdk-23 android:name="android.permission.ACCESS_COARSE_LOCATION" tools:node="remove" />
+    <uses-permission-sdk-23 android:name="android.permission.ACCESS_FINE_LOCATION" tools:node="remove" />
+    <uses-permission-sdk-23 android:name="android.permission.TRANSMIT_IR" tools:node="remove" />
+    <application android:allowBackup="false"
+        tools:replace="android:allowBackup"
+        tools:remove="android:requestLegacyExternalStorage,android:preserveLegacyExternalStorage">
+        <receiver android:name=".AchievementsHostOverrideReceiver" tools:node="remove" />
+        <activity android:name=".savedata.TagForceSaveActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden" />
+    </application>
+</manifest>

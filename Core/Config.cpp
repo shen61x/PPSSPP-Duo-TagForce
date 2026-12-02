@@ -1671,6 +1671,9 @@ static std::string StripDuoPrefix(std::string_view version) {
 }
 
 void Config::CheckForUpdate() {
+#ifdef TAGFORCE_DUO
+	return;
+#endif
 	if (!bCheckForNewVersion || !SupportsUpgradeCheck()) {
 		return;
 	}

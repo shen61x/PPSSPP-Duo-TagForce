@@ -152,6 +152,13 @@ enum class CoreLifecycle {
 	// Sometimes called for save states.  Guaranteed sequence, and never during STARTING or STOPPING.
 	MEMORY_REINITING,
 	MEMORY_REINITED,
+
+	// Called before a validated state starts replacing emulated data, including rewind.
+	STATE_LOADING,
+	// Called on the emu thread after a state replaced emulated data, before the next frame runs.
+	STATE_LOADED,
+	DISC_BOOTING,
+	DISC_REPLACED,
 };
 
 // RUNNING must be at 0, NEXTFRAME must be at 1.

@@ -418,6 +418,9 @@ bool System_GetPropertyBool(SystemProperty prop) {
 	case SYSPROP_CAN_JIT:
 		return true;
 	case SYSPROP_ANDROID_SCOPED_STORAGE:
+#ifdef TAGFORCE_DUO
+		return true;  // This package uses the document picker and its internal Memory Stick.
+#else
 		// We turn this on for Android 30+ (11) now that when we target Android 11+.
 		// Along with adding:
 		//   android:preserveLegacyExternalStorage="true"
@@ -436,6 +439,7 @@ bool System_GetPropertyBool(SystemProperty prop) {
 		} else {
 			return false;
 		}
+#endif
 	case SYSPROP_HAS_KEYBOARD:
 		return deviceType != DEVICE_TYPE_VR;
 	case SYSPROP_HAS_ACCELEROMETER:
@@ -758,6 +762,7 @@ extern "C" void Java_org_ppsspp_ppsspp_NativeApp_init
 
 	EARLY_LOG("Calling NativeInit with user_data_path %s, externalStorageDir %s, cacheDir %s", user_data_path.c_str(), externalStorageDir.c_str(), cacheDir.c_str());
 
+	DuoBridge_Init();
 	// TODO: We should be able to do the Vulkan init in parallel with NativeInit.
 	NativeInit((int)args.size(), &args[0], cmdLineOptions, user_data_path.c_str(), externalStorageDir.c_str(), cacheDir.c_str());
 
@@ -1058,6 +1063,11 @@ void System_Notify(SystemNotification notification) {
 	case SystemNotification::AUDIO_MODE_CHANGED:
 		PushCommand("audio_mode_changed", "");
 		break;
+#ifdef TAGFORCE_DUO
+	case SystemNotification::TAGFORCE_SAVEDATA:
+		PushCommand("tagforce_savedata", g_Config.sLanguageIni);
+		break;
+#endif
 	case SystemNotification::DUAL_SCREEN_CHANGED:
 		PushCommand("duo_config_changed", "");
 		break;

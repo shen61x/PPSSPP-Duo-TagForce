@@ -43,6 +43,27 @@ public final class DuoNative {
 	// While inactive, the native side ignores input and releases whatever the second screen held.
 	public static native void nativeSetActive(boolean active);
 
+	// Main screen shows only (x, y, w, h) of the 480x272 PSP image, scaled without stretching.
+	// w <= 0 shows the whole image again. Reset when the second screen goes inactive.
+	public static native void nativeSetDisplayCrop(int x, int y, int w, int h);
+
+	// Crop decided per frame on the emu thread while (u32[module + offset] & mask) == value held in any
+	// sample nearAge..farAge frames ago (max 15). Null module removes the rule. Returns false if rejected.
+	public static native boolean nativeSetDisplayCropRule(String module, int offset, int mask, int value,
+		int x, int y, int w, int h, int nearAge, int farAge);
+
+	// Patch set 0..3 kept in the wanted state every frame. Per site: pointer -1 for code at module +
+	// offset, else the module offset of a u32 pointer (the site is data at pointer + offset; with bits
+	// 24..29 of offset set, at pointer + u32[pointer + 4 * (bits - 1)] + low 24 bits, DuoPatch.h); original
+	// and replacement word (equal: only checked). enabled false (or a null module) restores the
+	// originals. Nothing is touched unless every site holds one of its words. guard (may be null): only
+	// while that module is loaded too; alternates (may be null): pairs of site index and another known
+	// word of that site. Returns false if rejected.
+	public static native boolean nativeSetCodePatches(int set, String module, int[] pointers, int[] offsets,
+		int[] originals, int[] replacements, boolean enabled, String guard, int[] alternates);
+	// 0 no set, module or data not loaded, 1 original, 2 patched, 3 unexpected (left alone).
+	public static native int nativeGetCodePatchState(int set);
+
 	public static native void nativeButton(int pspButtonMask, boolean down);
 	public static native void nativeVirtKey(int virtKey, boolean down);
 	// x, y in [-1, 1], PSP convention: positive y is up (the opposite of screen coordinates).
@@ -77,4 +98,22 @@ public final class DuoNative {
 	public static native boolean nativeSetWatches(int[] addresses, int[] sizes);
 	// Last copy of a watched range, or null if the range isn't readable right now (no game, bad address).
 	public static native byte[] nativeGetWatch(int index);
+	public static native boolean nativeSetModuleWatches(String[] modules, int[] offsets, int[] sizes);
+	public static native byte[] nativeGetWatchFrame(long epoch);
+	// Like nativeSetModuleWatches; a watch with indexOffsets[i] >= 0 additionally adds
+	// indexScales[i] * u32[module + indexOffsets[i]] to its offset (a slot index kept by the game).
+	public static native boolean nativeSetIndexedModuleWatches(String[] modules, int[] offsets, int[] sizes,
+		int[] indexOffsets, int[] indexScales);
+	// Watches [first, first + count) of one frame, or null if one is unavailable or the epoch changed.
+	public static native byte[] nativeGetWatchRange(long epoch, int first, int count);
+	// One-shot read (up to 64 KB) relative to a loaded module, served on the emu thread. Returns an id.
+	public static native int nativeRequestMemoryRead(String module, int offset, int indexOffset, int indexScale,
+		int size, long epoch);
+	// One-shot compare-and-set: writes replacement only if the whole range still equals expected.
+	public static native int nativeRequestMemoryPatch(String module, int offset, int indexOffset, int indexScale,
+		long epoch, byte[] expected, byte[] replacement);
+	// Null while pending, then [status, data...]. Status: 0 ok, 1 unavailable, 2 stale epoch, 3 changed.
+	public static native byte[] nativePollMemory(int id);
+	public static native boolean nativeIsWatchEpochCurrent(long epoch);
+	public static native boolean nativeIsDiscGenerationCurrent(long generation);
 }

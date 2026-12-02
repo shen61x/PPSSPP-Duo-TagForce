@@ -583,6 +583,11 @@ void NativeInit(int argc, const char *argv[], const CommandLineOptions &cmdLineO
 	INFO_LOG(Log::System, "Logging test");
 #endif
 
+#ifdef TAGFORCE_DUO
+	g_Config.defaultCurrentDirectory.clear();
+	g_Config.memStickDirectory = g_Config.internalDataDirectory / "memstick";
+	CreateSysDirectories();
+#else
 	// In Android 12 with scoped storage, due to the above, the external directory
 	// is no longer the plain root of external storage, but it's an app specific directory
 	// on external storage (g_extFilesDir).
@@ -620,6 +625,7 @@ void NativeInit(int argc, const char *argv[], const CommandLineOptions &cmdLineO
 	if (!System_GetPropertyBool(SYSPROP_ANDROID_SCOPED_STORAGE)) {
 		CreateSysDirectories();
 	}
+#endif
 #elif PPSSPP_PLATFORM(UWP) && !defined(__LIBRETRO__)
 	Path memstickDirFile = g_Config.internalDataDirectory / "memstick_dir.txt";
 	if (File::Exists(memstickDirFile)) {
@@ -692,6 +698,9 @@ void NativeInit(int argc, const char *argv[], const CommandLineOptions &cmdLineO
 
 	// Apply parsed command line options to config.
 	cmdLineOptions.ApplyToConfig();
+#ifdef TAGFORCE_DUO
+	g_Config.memStickDirectory = g_Config.internalDataDirectory / "memstick";
+#endif
 
 	boot_filename.clear();
 	if (boot_filename.empty() && cmdLineOptions.bootVSH.value_or(false)) {

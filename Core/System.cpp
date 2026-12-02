@@ -716,7 +716,7 @@ static bool InitGPU(std::string *error_string) {
 	return true;
 }
 
-bool PSP_InitStart(const CoreParameter &coreParam) {
+bool PSP_InitStart(const CoreParameter &coreParam, bool restarting) {
 	if (g_bootState != BootState::Off) {
 		ERROR_LOG(Log::Loader, "Can't start loader thread - already on.");
 		return false;
@@ -740,6 +740,9 @@ bool PSP_InitStart(const CoreParameter &coreParam) {
 
 	_assert_msg_(!g_loadingThread.joinable(), "%s", coreParam.fileToStart.c_str());
 
+	if (!restarting) {
+		Core_NotifyLifecycle(CoreLifecycle::DISC_BOOTING);
+	}
 	Core_NotifyLifecycle(CoreLifecycle::STARTING);
 
 	g_loadingThread = std::thread([errorString]() {

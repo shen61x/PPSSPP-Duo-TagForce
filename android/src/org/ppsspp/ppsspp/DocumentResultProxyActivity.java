@@ -54,7 +54,8 @@ public class DocumentResultProxyActivity extends AppCompatActivity {
 						Log.i(TAG, "DocumentResultProxy: Selected URI: " + uri);
 						try {
 							if (pickerIntent != null && Intent.ACTION_OPEN_DOCUMENT_TREE.equals(pickerIntent.getAction())) {
-								getContentResolver().takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+								int flags = Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION;
+								getContentResolver().takePersistableUriPermission(uri, pickerIntent.getFlags() & data.getFlags() & flags);
 								DocumentFile documentFile = DocumentFile.fromTreeUri(this, uri);
 								if (documentFile != null) {
 									uri = documentFile.getUri();

@@ -1,5 +1,9 @@
 # vim:noexpandtab:
 cmake_minimum_required(VERSION 3.16)
+option(TAGFORCE_DUO "Build the isolated TagForce-Duo Android variant" OFF)
+if(TAGFORCE_DUO AND ANDROID)
+	add_compile_definitions(TAGFORCE_DUO=1)
+endif()
 project(PPSSPP)
 enable_testing()
 

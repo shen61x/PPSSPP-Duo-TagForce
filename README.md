@@ -1,3 +1,5 @@
+> This development checkout builds **TagForce-Duo**. See the [project README](../README.md) for the isolated Android variant.
+
 <p align="center">
   <img src="docs/images/duo/logo.png" width="160" alt="PPSSPP Duo logo">
 </p>

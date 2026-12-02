@@ -634,6 +634,10 @@ void __UtilityDoState(PointerWrap &p) {
 	}
 }
 
+bool __UtilityDialogActive() {
+	return currentDialogActive || (accessThread && !accessThreadFinished) || (saveDialog && saveDialog->IOBusy());
+}
+
 void __UtilityWaitForIO() {
 	if (saveDialog) {
 		saveDialog->WaitForIO();

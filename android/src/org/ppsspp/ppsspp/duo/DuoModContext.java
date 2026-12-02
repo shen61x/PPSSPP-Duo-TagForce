@@ -111,7 +111,8 @@ public interface DuoModContext {
 
 	/**
 	 * Compare-and-set write served on the emu thread between frames. Nothing is written unless the
-	 * whole range still equals expected and the epoch is current. Only for explicit user actions.
+	 * whole range still equals expected and the epoch is current, and nothing while a PSP utility
+	 * dialog (the game saving or loading) runs: MEMORY_UNAVAILABLE. Only for explicit user actions.
 	 */
 	boolean patchModuleMemory(ModuleAddress address, byte[] expected, byte[] replacement, long epoch, MemoryCallback callback);
 

@@ -125,6 +125,10 @@ void __UtilityDoState(PointerWrap &p);
 void __UtilityShutdown();
 // Before a savestate saves or loads memory: the savedata IO thread reads and writes it directly.
 void __UtilityWaitForIO();
+// A utility dialog (savedata, message, keyboard, ...) is started and not back at NONE yet, or its
+// access thread or the savedata IO thread still runs: the game may be saving or loading. PPSSPP Duo
+// writes no game memory then (android/jni/DuoBridge.cpp).
+bool __UtilityDialogActive();
 
 void UtilityDialogInitialize(UtilityDialogType type, int delayUs, int accessPriority, int graphicsPriority);
 void UtilityDialogShutdown(UtilityDialogType type, int delayUs, int accessPriority, int graphicsPriority);

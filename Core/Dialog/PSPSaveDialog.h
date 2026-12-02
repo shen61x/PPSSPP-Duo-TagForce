@@ -37,6 +37,11 @@ public:
 	pspUtilityDialogCommon *GetCommonParam() override;
 	// Waits for the IO thread, if any, to be done with PSP memory. Its results are still taken as usual.
 	void WaitForIO();
+	// The IO thread is running, or its results are not taken yet.
+	bool IOBusy() const {
+		const SaveIOStatus status = ioThreadStatus;
+		return status == SAVEIO_PENDING || status == SAVEIO_READY;
+	}
 
 protected:
 	bool UseAutoStatus() override {

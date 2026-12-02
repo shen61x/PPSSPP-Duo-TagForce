@@ -47,6 +47,7 @@
 #include "Core/HLE/sceCtrl.h"
 #include "Core/HLE/sceKernelModule.h"
 #include "Core/HLE/sceKernelThread.h"
+#include "Core/HLE/sceUtility.h"
 #include "Core/HW/Display.h"
 #include "GPU/Common/PresentationCommon.h"
 #include "UI/GameInfoCache.h"
@@ -204,7 +205,8 @@ int g_nextFindId = 1;
 // One-shot reads and compare-and-set patches of PSP memory relative to a loaded module, for mods
 // that change game state on explicit user request. Served one per frame on the emu thread, between
 // frames, and only for the observation epoch the mod saw. A patch writes nothing unless every byte
-// of the target range still equals `expected`, so a game update in between is never overwritten.
+// of the target range still equals `expected`, so a game update in between is never overwritten, and
+// nothing while a PSP utility dialog runs (the game saving or loading): it answers UNAVAILABLE then.
 constexpr uint32_t MAX_MEMORY_REQUEST = 64 * 1024;
 enum class MemoryStatus : uint8_t {
 	OK = 0,
@@ -637,6 +639,9 @@ void ProcessMemoryRequest(bool running) {
 		r.status = MemoryStatus::STALE;
 	} else if (!running || !ResolveModuleRange(r.module, r.offset, r.indexOffset, r.indexScale, r.size, &address)) {
 		r.status = MemoryStatus::UNAVAILABLE;
+	} else if (r.patch && __UtilityDialogActive()) {
+		r.status = MemoryStatus::UNAVAILABLE;
+		INFO_LOG(Log::System, "Duo: patch of %s+%08x refused, a utility dialog is active", r.module.c_str(), r.offset);
 	} else if (!r.patch) {
 		r.data.resize(r.size);
 		memcpy(r.data.data(), Memory::GetPointerUnchecked(address), r.size);

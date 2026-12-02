@@ -210,14 +210,15 @@ final class TagForce3Profile {
 		return pairs;
 	}
 	static final String M = TagForce3Save.MODULE;
-	static final String[] MODULES = {"modduel_draw", "modduel_draw", "modduel_eng", M, M, M, M, TagForce3Save.SHOP_MODULE, "modduel_draw", "modduel_draw", SPEED_MODULE};
+	static final String[] MODULES = {"modduel_draw", "modduel_draw", "modduel_eng", M, M, M, M, TagForce3Save.SHOP_MODULE, "modduel_draw", "modduel_draw", SPEED_MODULE,
+		TagForce3Decks.FIELD_MODULE, TagForce3Decks.TITLE_MODULE};
 	static final int[] OFFSETS = {0x959A0, 0xA6E34, 0x24BDE0, TagForce3Save.BASE, TagForce3Save.BASE + TagForce3Save.PROFILE,
-		TagForce3Save.BASE + TagForce3Save.FRIENDS, TagForce3Save.BASE + TagForce3Save.CHAPTER, TagForce3Save.SHOP_STATE, CURRENT_STATS, FIELD_FLAGS, PACE_STATE};
+		TagForce3Save.BASE + TagForce3Save.FRIENDS, TagForce3Save.BASE + TagForce3Save.CHAPTER, TagForce3Save.SHOP_STATE, CURRENT_STATS, FIELD_FLAGS, PACE_STATE, 0, 0};
 	static final int[] SIZES = {0x28, 0x3C, 4, TagForce3Save.HEADER_SIZE, TagForce3Save.PROFILE_SIZE,
-		TagForce3Save.FRIEND_BYTES, TagForce3Save.CHAPTER_SIZE, 4, CURRENT_SIZE, 4, PACE_SIZE};
+		TagForce3Save.FRIEND_BYTES, TagForce3Save.CHAPTER_SIZE, 4, CURRENT_SIZE, 4, PACE_SIZE, 4, 4};
 	static final int I = TagForce3Save.INDEX, S = TagForce3Save.INDEX_SCALE;
-	static final int[] INDEX_OFFSETS = {-1, -1, -1, I, I, I, I, -1, -1, -1, -1};
-	static final int[] INDEX_SCALES = {0, 0, 0, S, S, S, S, 0, 0, 0, 0};
+	static final int[] INDEX_OFFSETS = {-1, -1, -1, I, I, I, I, -1, -1, -1, -1, -1, -1};
+	static final int[] INDEX_SCALES = {0, 0, 0, S, S, S, S, 0, 0, 0, 0, 0, 0};
 	static final int DUEL_WATCHES = 3;
 	static final int SAVE_WATCHES = 2;
 	static final int FRIEND_WATCH = 5;
@@ -227,6 +228,8 @@ final class TagForce3Profile {
 	static final int FIELD_WATCH = 9;
 	/** Diagnostics: the BOOT pacing block (+12 frame counter, +16 mode 30/60), see SPEED_*. */
 	static final int PACE_WATCH = 10;
+	/** Places where deck takeovers are proven in the lab: a watch reads only while its module is loaded. */
+	static final int PLACE_WATCHES = 11, PLACE_COUNT = 2;
 
 	/** The rule the emulator applies per frame: the field is drawn and no full-screen scene covers it. */
 	static boolean fieldShown(byte[] watch) {

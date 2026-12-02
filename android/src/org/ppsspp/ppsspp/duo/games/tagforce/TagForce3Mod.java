@@ -21,6 +21,7 @@ import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Set;
 import java.util.EnumSet;
@@ -76,6 +77,10 @@ public final class TagForce3Mod extends DuoMod implements TagForce3SettingsView.
 	private final ArrayDeque<Integer> deckRequests = new ArrayDeque<>();
 	private boolean deckNotify, deckRebuild;
 	private Runnable pendingEdit;
+	/** Deck recipes: the one waiting deck action (takeover or adding cards) and the last result. */
+	private Runnable pendingDeck;
+	private String deckLabel = "", deckResult;
+	private boolean deckBusy, deckFailed;
 	/** Game option changes not written yet (they are written outside duels, all at once). */
 	private final EnumMap<TagForce3Save.Option, Integer> pendingOptions = new EnumMap<>(TagForce3Save.Option.class);
 	private String editResult = "";
@@ -147,8 +152,10 @@ public final class TagForce3Mod extends DuoMod implements TagForce3SettingsView.
 		boolean saveBusy, listChecked;
 		/** Deck database: own decks and collection of the loaded save, read on request. */
 		List<TagForce3Decks.Deck> ownDecks;
-		byte[] collection;
+		byte[] collection, ownBlock;
 		boolean ownReading;
+		/** 0 while deck actions may write (save loaded, field or main menu, no duel, not paused), else why not. */
+		int writeBlock = R.string.tagforce_take_no_save;
 
 		RamState(DiscContent disc, long epoch, Language language) {
 			this.disc = disc;
@@ -184,6 +191,7 @@ public final class TagForce3Mod extends DuoMod implements TagForce3SettingsView.
 	}
 
 	@Override public void onDestroyView() {
+		dropDeckAction();
 		ram = null;
 		settings = null;
 		decks = null;
@@ -255,6 +263,7 @@ public final class TagForce3Mod extends DuoMod implements TagForce3SettingsView.
 		if (disc == null || !disc.key.equals(key)) disc = new DiscContent(key);
 		if (ram == null || ram.disc != disc || ram.epoch != status.epoch) {
 			clearSelection();
+			if (ram != null) dropDeckAction();
 			ram = new RamState(disc, status.epoch, language);
 		}
 		RamState active = ram;
@@ -345,10 +354,12 @@ public final class TagForce3Mod extends DuoMod implements TagForce3SettingsView.
 		active.friendBlock = host.readMemoryWatches(active.epoch, TagForce3Profile.FRIEND_WATCH, 1);
 		active.friendCap = TagForce3Save.friendshipCap(host.readMemoryWatches(active.epoch, TagForce3Profile.CHAPTER_WATCH, 1));
 		updateShop(active, status);
+		updateWriteBlock(active, current, status, paused, inDuel);
 		if (current == null || !current.loaded) {
 			if (active.ownDecks != null || active.collection != null) {
 				active.ownDecks = null;
 				active.collection = null;
+				active.ownBlock = null;
 				finish(0, true);
 			}
 			active.dp.reset();
@@ -363,6 +374,7 @@ public final class TagForce3Mod extends DuoMod implements TagForce3SettingsView.
 			if (active.ownDecks != null || active.collection != null) {
 				active.ownDecks = null;
 				active.collection = null;
+				active.ownBlock = null;
 				finish(0, true);
 			}
 		}
@@ -388,6 +400,12 @@ public final class TagForce3Mod extends DuoMod implements TagForce3SettingsView.
 					if (ok) active.friends.wrote(id, value);
 					Log.i(TAG, "Tag Force 3: friendship " + id + " " + old + " -> " + value + (ok ? "" : " skipped"));
 				});
+			return;
+		}
+		if (pendingDeck != null && active.writeBlock == 0) {
+			Runnable action = pendingDeck;
+			pendingDeck = null;
+			action.run();
 			return;
 		}
 		if (pendingEdit != null) {
@@ -797,6 +815,7 @@ public final class TagForce3Mod extends DuoMod implements TagForce3SettingsView.
 		ram = null;
 		// Queued edits belong to the save they were chosen for; a reset, state load or game change drops them.
 		pendingEdit = null;
+		dropDeckAction();
 		pendingOptions.clear();
 		reopenDecks = false;
 		wasInDuel = false;
@@ -1177,6 +1196,7 @@ public final class TagForce3Mod extends DuoMod implements TagForce3SettingsView.
 		if (active.save == null || !active.save.loaded) {
 			active.ownDecks = null;
 			active.collection = null;
+			active.ownBlock = null;
 			return;
 		}
 		active.ownReading = true;
@@ -1196,6 +1216,7 @@ public final class TagForce3Mod extends DuoMod implements TagForce3SettingsView.
 				else Log.w(TAG, "Tag Force 3: own deck " + deck.key + " holds unknown cards, left out");
 			}
 			active.ownDecks = own;
+			active.ownBlock = block;
 			boolean cards = host.readModuleMemory(address(TagForce3Save.CARDS), TagForce3Save.CARD_BYTES, active.epoch, (state, records) -> {
 				active.ownReading = false;
 				if (!current(active)) return;
@@ -1208,6 +1229,192 @@ public final class TagForce3Mod extends DuoMod implements TagForce3SettingsView.
 			}
 		});
 		if (!queued) active.ownReading = false;
+	}
+
+	// --- Deck recipes: taking a deck over and adding missing cards. Both write the loaded save in RAM only,
+	// with the same compare-and-replace patches as the other functions; the player saves in the game. ---
+
+	/** Whether deck actions may write now; tells the deck page when that changes and drops a waiting action. */
+	private void updateWriteBlock(RamState active, TagForce3Save.View save, DuoStatus status, boolean paused, boolean inDuel) {
+		boolean place = false;
+		for (int i = 0; i < TagForce3Profile.PLACE_COUNT; i++) {
+			place |= host.readMemoryWatches(active.epoch, TagForce3Profile.PLACE_WATCHES + i, 1) != null;
+		}
+		int block = save == null || !save.loaded ? R.string.tagforce_take_no_save
+			: inDuel ? R.string.tagforce_take_duel
+			: paused || !status.isInGame() ? R.string.tagforce_take_paused
+			: !place ? R.string.tagforce_take_place : 0;
+		if (block == active.writeBlock) return;
+		active.writeBlock = block;
+		if (block != 0 && pendingDeck != null) {
+			pendingDeck = null;
+			deckDone(false, text(R.string.tagforce_take_cancelled));
+		}
+		finish(0, false);
+	}
+
+	private void dropDeckAction() {
+		pendingDeck = null;
+		if (deckBusy) {
+			deckBusy = false;
+			deckFailed = true;
+			deckResult = deckLabel + " · " + text(R.string.tagforce_take_cancelled);
+		}
+	}
+
+	private String text(int id, Object... args) {
+		return view == null ? "" : view.getContext().getString(id, args);
+	}
+
+	private RamState writable() {
+		RamState active = editable();
+		return active != null && active.writeBlock == 0 ? active : null;
+	}
+
+	private void deckAction(String label, Runnable action) {
+		if (deckBusy) return;
+		deckBusy = true;
+		deckFailed = false;
+		deckLabel = label;
+		deckResult = label + " · " + text(R.string.tagforce_take_waiting);
+		pendingDeck = action;
+		finish(0, false);
+	}
+
+	private void deckDone(boolean ok, String message) {
+		deckBusy = false;
+		deckFailed = !ok;
+		deckResult = deckLabel + " · " + message;
+		Log.i(TAG, "Tag Force 3: deck action " + (ok ? "done" : "failed") + ": " + deckResult);
+		finish(0, false);
+	}
+
+	/** Raises the given cards to the given copies; every other card record stays as it is. */
+	private void addCards(Map<Integer, Integer> needed, String label) {
+		Map<Integer, Integer> wanted = new LinkedHashMap<>(needed);
+		deckAction(label, () -> {
+			RamState active = writable();
+			if (active == null) {
+				deckDone(false, text(R.string.tagforce_take_cancelled));
+				return;
+			}
+			active.saveBusy = true;
+			boolean queued = host.readModuleMemory(address(TagForce3Save.CARDS), TagForce3Save.CARD_BYTES, active.epoch, (status, records) -> {
+				active.saveBusy = false;
+				if (!current(active) || status != DuoModContext.MEMORY_OK || records == null) {
+					deckDone(false, text(R.string.tagforce_edit_failed));
+					return;
+				}
+				execute(active, () -> TagForce3Save.ensure(records, active.disc.ids, active.disc.banlist, wanted), (changed, failure) -> {
+					if (changed == null) {
+						deckDone(false, text(R.string.tagforce_edit_failed));
+						return;
+					}
+					int added = TagForce3Save.added(records, changed);
+					patch(active, TagForce3Save.CARDS, records, changed, ok -> {
+						deckDone(ok, ok ? text(R.string.tagforce_add_done, added) : text(R.string.tagforce_edit_retry));
+						if (ok) readOwnDecks(active);
+					});
+				});
+			});
+			if (!queued) {
+				active.saveBusy = false;
+				deckDone(false, text(R.string.tagforce_edit_failed));
+			}
+		});
+	}
+
+	private record Takeover(TagForce3Decks.Plan plan, byte[] cards, byte[] own, TagForce3Decks.Backup backup) {}
+
+	/**
+	 * Makes a deck the player's current deck: reads the card records and the user recipes with the current
+	 * deck, then on the worker checks the deck again against the fresh data. Two writes: first the cards
+	 * the deck lacks (only those), then user recipes and current deck in one piece, so the old deck is in
+	 * its backup slot exactly when the new one replaces it. The deck is written only after the cards.
+	 */
+	private void takeOver(TagForce3Decks.Deck deck, String name, boolean withoutBackup, String label) {
+		deckAction(label, () -> {
+			RamState active = writable();
+			if (active == null) {
+				deckDone(false, text(R.string.tagforce_take_cancelled));
+				return;
+			}
+			active.saveBusy = true;
+			boolean queued = host.readModuleMemory(address(TagForce3Save.CARDS), TagForce3Save.CARD_BYTES, active.epoch, (status, records) -> {
+				if (!current(active) || status != DuoModContext.MEMORY_OK || records == null) {
+					active.saveBusy = false;
+					deckDone(false, text(R.string.tagforce_edit_failed));
+					return;
+				}
+				boolean second = host.readModuleMemory(address(TagForce3Decks.OWN_READ), TagForce3Decks.OWN_READ_SIZE, active.epoch, (state, own) -> {
+					active.saveBusy = false;
+					if (!current(active) || state != DuoModContext.MEMORY_OK || own == null) {
+						deckDone(false, text(R.string.tagforce_edit_failed));
+						return;
+					}
+					int[] time = now();
+					execute(active, () -> {
+						TagForce3Decks.Plan plan = TagForce3Decks.plan(deck, records, active.disc.ids, active.disc.banlist);
+						if (!plan.allowed()) return new Takeover(plan, null, null, null);
+						byte[] cards = plan.complete() ? records : TagForce3Save.ensure(records, active.disc.ids, active.disc.banlist, plan.needed);
+						TagForce3Decks.Backup backup = TagForce3Decks.backupSlot(own);
+						if (backup.slot < 0 && !withoutBackup) return new Takeover(plan, cards, null, backup);
+						return new Takeover(plan, cards, TagForce3Decks.takeover(own, deck, name, backup, time), backup);
+					}, (result, failure) -> {
+						if (result == null) {
+							deckDone(false, text(R.string.tagforce_take_damaged));
+						} else if (result.cards() == null) {
+							deckDone(false, text(R.string.tagforce_take_not_allowed));
+						} else if (result.own() == null) {
+							deckDone(false, text(R.string.tagforce_take_no_slot));
+						} else {
+							writeTakeover(active, records, own, result);
+						}
+					});
+				});
+				if (!second) {
+					active.saveBusy = false;
+					deckDone(false, text(R.string.tagforce_edit_failed));
+				}
+			});
+			if (!queued) {
+				active.saveBusy = false;
+				deckDone(false, text(R.string.tagforce_edit_failed));
+			}
+		});
+	}
+
+	private void writeTakeover(RamState active, byte[] records, byte[] own, Takeover result) {
+		patch(active, TagForce3Save.CARDS, records, result.cards(), cardsOk -> {
+			if (!cardsOk) {
+				deckDone(false, text(R.string.tagforce_edit_retry));
+				return;
+			}
+			boolean added = result.cards() != records;
+			if (active.writeBlock != 0) {
+				readOwnDecks(active);
+				deckDone(false, text(added ? R.string.tagforce_take_cards_only : R.string.tagforce_take_cancelled));
+				return;
+			}
+			patch(active, TagForce3Decks.OWN_READ, own, result.own(), ok -> {
+				readOwnDecks(active);
+				if (!ok) {
+					deckDone(false, text(added ? R.string.tagforce_take_cards_only : R.string.tagforce_edit_retry));
+					return;
+				}
+				TagForce3Decks.Backup backup = result.backup();
+				String saved = backup.slot < 0 ? text(R.string.tagforce_take_no_backup)
+					: text(backup.existing ? R.string.tagforce_take_backup_existing : R.string.tagforce_take_backup, backup.slot + 1);
+				deckDone(true, text(R.string.tagforce_take_done, result.plan().lacking, saved));
+			});
+		});
+	}
+
+	/** Device time for the backup recipe's date, as the game writes its own (year, month 1-12, day, h, min, s). */
+	private static int[] now() {
+		java.util.Calendar c = java.util.Calendar.getInstance();
+		return new int[] {c.get(java.util.Calendar.YEAR), c.get(java.util.Calendar.MONTH) + 1, c.get(java.util.Calendar.DAY_OF_MONTH),
+			c.get(java.util.Calendar.HOUR_OF_DAY), c.get(java.util.Calendar.MINUTE), c.get(java.util.Calendar.SECOND)};
 	}
 
 	private final class DeckSource implements TagForce3DeckView.Source {
@@ -1313,5 +1520,39 @@ public final class TagForce3Mod extends DuoMod implements TagForce3SettingsView.
 			RamState active = active();
 			if (active != null) readOwnDecks(active);
 		}
+
+		@Override public int writeBlock() {
+			RamState active = active();
+			return active == null ? R.string.tagforce_take_no_save : active.writeBlock;
+		}
+
+		@Override public TagForce3Decks.Plan plan(TagForce3Decks.Deck deck) {
+			RamState active = active();
+			if (active == null || active.collection == null || active.disc.ids == null || active.disc.banlist == null) return null;
+			return TagForce3Decks.plan(deck, active.collection, active.disc.ids, active.disc.banlist);
+		}
+
+		@Override public TagForce3Decks.Backup backup() {
+			RamState active = active();
+			if (active == null || active.ownBlock == null) return null;
+			try {
+				TagForce3Decks.current(active.ownBlock);
+				return TagForce3Decks.backupSlot(active.ownBlock);
+			} catch (IllegalArgumentException e) {
+				return null;
+			}
+		}
+
+		@Override public void takeOver(TagForce3Decks.Deck deck, String name, boolean withoutBackup) {
+			TagForce3Mod.this.takeOver(deck, name, withoutBackup, text(R.string.tagforce_take, name));
+		}
+
+		@Override public void addCards(Map<Integer, Integer> needed, String label) {
+			TagForce3Mod.this.addCards(needed, label);
+		}
+
+		@Override public String actionResult() { return deckResult; }
+		@Override public boolean actionBusy() { return deckBusy; }
+		@Override public boolean actionFailed() { return deckFailed; }
 	}
 }

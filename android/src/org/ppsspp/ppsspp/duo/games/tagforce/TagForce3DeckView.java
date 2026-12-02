@@ -22,6 +22,7 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -36,8 +37,10 @@ import org.ppsspp.ppsspp.duo.games.tagforce.TagForce3Icons.Shape;
 /**
  * Offline deck database on the lower screen (Design_0.3.0): tabs for characters, archetypes, own decks
  * and favourites; a framed panel with the list on the left and a preview on the right; three levels
- * (characters or groups, decks, deck with its cards). Read-only: recipes come from BOOT.BIN, own decks
- * and the collection from the loaded save in RAM, card data and art from the disc.
+ * (characters or groups, decks, deck with its cards). Recipes come from BOOT.BIN, own decks and the
+ * collection from the loaded save in RAM, card data and art from the disc. Writing (0.3.2): a deck can
+ * become the player's current deck after a confirmation, and missing cards can be added; the source
+ * does that only where it is proven safe (TagForce3Mod) and the player keeps it by saving in the game.
  */
 final class TagForce3DeckView extends FrameLayout {
 	static final int MONSTER = 0xFFE0862E, SPELL = 0xFF23A56F, TRAP = 0xFFA455D6;
@@ -67,6 +70,20 @@ final class TagForce3DeckView extends FrameLayout {
 		void zoom(Bitmap image, String name);
 		/** Reads own decks and the collection again (on opening and when the tab is shown). */
 		void refreshSave();
+		/** 0 while deck actions may write now, else a string resource saying why not. */
+		int writeBlock();
+		/** What taking the deck over needs; null while the collection is unknown. */
+		TagForce3Decks.Plan plan(Deck deck);
+		/** Where the current deck would be kept; null while own decks are unread or damaged. */
+		TagForce3Decks.Backup backup();
+		/** Adds the missing cards and makes the deck the current deck (after the player confirmed). */
+		void takeOver(Deck deck, String name, boolean withoutBackup);
+		/** Raises the given cards (id to copies) to at least that many copies; nothing else changes. */
+		void addCards(Map<Integer, Integer> needed, String label);
+		/** The last deck action's result line (null: none); busy while one waits or runs. */
+		String actionResult();
+		boolean actionBusy();
+		boolean actionFailed();
 	}
 
 	private enum Tab {
@@ -84,7 +101,7 @@ final class TagForce3DeckView extends FrameLayout {
 
 	enum Dimension { TYPE, ATTRIBUTE, STRATEGY, SERIES }
 	enum Filter { ALL, FUSION, SYNCHRO, RITUAL, COMPLETE }
-	enum Section { MAIN, EXTRA, SIDE }
+	enum Section { MAIN, EXTRA, SIDE, MISSING }
 
 	/** Where the database was left; it opens there again (also after a duel). */
 	private static final class State {
@@ -122,6 +139,12 @@ final class TagForce3DeckView extends FrameLayout {
 	private final Adapter adapter = new Adapter();
 	private final FrameLayout overlay;
 	private final List<Item> items = new ArrayList<>();
+	/** Copies the open deck needs per card, all sections together (the stock compares against these). */
+	private final Map<Integer, Integer> deckNeed = new HashMap<>();
+	private final TextView status;
+	/** The open takeover dialog (null: none) and what it showed, so it is rebuilt only when that changes. */
+	private Deck dialogDeck;
+	private String dialogKey = "";
 	private int selected = -1;
 	private boolean bound;
 
@@ -242,6 +265,16 @@ final class TagForce3DeckView extends FrameLayout {
 		rightParams.leftMargin = dp(c, 6);
 		body.addView(right, rightParams);
 
+		status = label(c, 13, TEXT, true);
+		status.setGravity(Gravity.CENTER_VERTICAL);
+		status.setMaxLines(2);
+		status.setEllipsize(TextUtils.TruncateAt.END);
+		status.setPadding(dp(c, 8), dp(c, 2), dp(c, 8), dp(c, 2));
+		status.setVisibility(GONE);
+		LinearLayout.LayoutParams statusParams = new LinearLayout.LayoutParams(-1, -2);
+		statusParams.topMargin = dp(c, 4);
+		column.addView(status, statusParams);
+
 		overlay = new FrameLayout(c);
 		overlay.setBackgroundColor(0xE6081226);
 		overlay.setClickable(true);
@@ -280,6 +313,8 @@ final class TagForce3DeckView extends FrameLayout {
 	/** New data from the source (art, card text, save, summaries): rebinds what is shown. */
 	void dataChanged() {
 		if (!bound) return;
+		showStatus();
+		if (dialogDeck != null && !dialogKey.equals(takeoverKey(dialogDeck))) openTakeover(dialogDeck);
 		if (items.isEmpty() || needsRebuild) {
 			rebuild();
 			return;
@@ -301,7 +336,7 @@ final class TagForce3DeckView extends FrameLayout {
 			case Item.DECK -> "d" + item.deck.key + (source.thumb(source.index().summary(item.deck, source::brief).cover) != null)
 				+ source.collectionKnown() + source.favorite(item.deck.key);
 			case Item.CARD -> "c" + selected + item.card + (source.card(item.card) != null) + (source.art(item.card) != null)
-				+ (source.thumb(item.card) != null) + source.copies(item.card);
+				+ (source.thumb(item.card) != null) + source.copies(item.card) + source.writeBlock() + source.actionBusy();
 			default -> "m" + selected;
 		};
 	}
@@ -429,9 +464,18 @@ final class TagForce3DeckView extends FrameLayout {
 		} else if (state.level == 2 && deck(database) != null) {
 			Deck deck = deck(database);
 			title = database.deckName(language, deck) + " (" + deck.size() + ")";
+			deckNeed.clear();
+			for (int[] entry : TagForce3Decks.counted(deck.all())) deckNeed.put(entry[0], entry[1]);
+			if (state.section == Section.MISSING && missing(deck) <= 0) state.section = Section.MAIN;
 			sections(deck);
-			int[] cards = section(deck);
-			for (int[] entry : TagForce3Decks.counted(cards)) items.add(Item.card(entry[0], entry[1]));
+			if (state.section == Section.MISSING) {
+				for (int[] entry : TagForce3Decks.counted(deck.all())) {
+					if (source.copies(entry[0]) < entry[1]) items.add(Item.card(entry[0], entry[1]));
+				}
+			} else {
+				for (int[] entry : TagForce3Decks.counted(section(deck))) items.add(Item.card(entry[0], entry[1]));
+			}
+			if (items.isEmpty()) items.add(Item.message(c.getString(R.string.tagforce_db_no_results)));
 			preselect = Math.min(state.card, Math.max(0, items.size() - 1));
 		} else {
 			if (state.level == 2) state.level = 1;
@@ -489,7 +533,9 @@ final class TagForce3DeckView extends FrameLayout {
 				}
 			}
 		}
+		if (state.level != 2) deckNeed.clear();
 		panelTitle.setText(title);
+		showStatus();
 		boolean canGoBack = state.level > firstLevel(state.tab) || !state.query.isEmpty();
 		panelIcon.setShape(canGoBack ? Shape.BACK : state.tab.icon);
 		panelBack.setEnabled(canGoBack);
@@ -670,8 +716,8 @@ final class TagForce3DeckView extends FrameLayout {
 
 	private void sections(Deck deck) {
 		Context c = getContext();
-		int[] labels = {R.string.tagforce_db_main, R.string.tagforce_db_extra, R.string.tagforce_db_side};
-		int[] counts = {deck.main.length, deck.extra.length, deck.side.length};
+		int[] labels = {R.string.tagforce_db_main, R.string.tagforce_db_extra, R.string.tagforce_db_side, R.string.tagforce_db_missing};
+		int[] counts = {deck.main.length, deck.extra.length, deck.side.length, Math.max(0, missing(deck))};
 		for (Section section : Section.values()) {
 			int count = counts[section.ordinal()];
 			TextView chip = TagForce3SettingsView.chip(c, c.getString(labels[section.ordinal()]) + " (" + count + ")", () -> {
@@ -688,6 +734,8 @@ final class TagForce3DeckView extends FrameLayout {
 			if (section == state.section) {
 				chip.setBackground(TagForce3SettingsView.box(c, GOLD, GOLD, 8));
 				chip.setTextColor(BACKGROUND);
+			} else if (section == Section.MISSING && count > 0) {
+				chip.setTextColor(MISSING);
 			}
 			LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, dp(c, 34), 1);
 			params.leftMargin = chips.getChildCount() == 0 ? 0 : dp(c, 3);
@@ -700,6 +748,18 @@ final class TagForce3DeckView extends FrameLayout {
 			star.setShape(source.favorite(deck.key) ? Shape.STAR_FILLED : Shape.STAR);
 		});
 		barActions.addView(favorite, new LinearLayout.LayoutParams(dp(c, 40), dp(c, 34)));
+		if (deck.key != TagForce3Decks.CURRENT_KEY) {
+			TextView take = TagForce3SettingsView.chip(c, c.getString(R.string.tagforce_db_take), () -> openTakeover(deck));
+			take.setTextSize(13);
+			take.setTextColor(GOLD);
+			take.setBackground(TagForce3SettingsView.box(c, SELECTED_ROW, GOLD, 8));
+			take.setPadding(dp(c, 10), 0, dp(c, 10), 0);
+			take.setMinWidth(0);
+			take.setSingleLine(true);
+			LinearLayout.LayoutParams takeParams = new LinearLayout.LayoutParams(-2, dp(c, 34));
+			takeParams.leftMargin = dp(c, 4);
+			barActions.addView(take, takeParams);
+		}
 	}
 
 	// --- Preview (right side) ---
@@ -926,16 +986,39 @@ final class TagForce3DeckView extends FrameLayout {
 		right.addView(top, topParams);
 
 		int copies = source.copies(item.card);
+		int need = deckNeed.getOrDefault(item.card, item.count);
 		TextView owned = label(c, 12, TEXT, true);
-		String line = c.getString(R.string.tagforce_db_in_deck, item.count);
-		if (copies >= 0) line += " · " + c.getString(R.string.tagforce_db_in_collection, copies);
-		owned.setText(line);
-		owned.setTextColor(copies < 0 ? MUTED : copies >= item.count ? OWNED : MISSING);
+		owned.setText(copies < 0 ? c.getString(R.string.tagforce_db_in_deck, need)
+			: c.getString(R.string.tagforce_db_stock, need, copies, Math.max(0, need - copies)));
+		owned.setTextColor(copies < 0 ? MUTED : copies >= need ? OWNED : MISSING);
 		right.addView(owned, new LinearLayout.LayoutParams(-1, -2));
 		TagForce3Decks.Database database = source.database();
 		Deck deck = deck(database);
+		if (copies >= 0 && copies < need && card != null) {
+			boolean can = source.writeBlock() == 0 && !source.actionBusy();
+			int lacking = need - copies;
+			TextView add = TagForce3SettingsView.chip(c, c.getString(R.string.tagforce_db_add_card, lacking), () -> {
+				Map<Integer, Integer> wanted = new LinkedHashMap<>();
+				wanted.put(item.card, need);
+				source.addCards(wanted, card.name);
+			});
+			add.setTextSize(13);
+			add.setTextColor(can ? GOLD : MUTED);
+			add.setEnabled(can);
+			add.setSingleLine(true);
+			add.setEllipsize(TextUtils.TruncateAt.END);
+			LinearLayout.LayoutParams addParams = new LinearLayout.LayoutParams(-1, dp(c, 40));
+			addParams.topMargin = dp(c, 4);
+			right.addView(add, addParams);
+			if (!can && source.writeBlock() != 0) {
+				TextView why = label(c, 11, MUTED, false);
+				why.setText(source.writeBlock());
+				why.setMaxLines(2);
+				right.addView(why, new LinearLayout.LayoutParams(-1, -2));
+			}
+		}
 		if (deck != null) {
-			for (int id : deck.favorites) {
+			for (int id : deck.destiny) {
 				if (id == item.card) {
 					TextView favorite = label(c, 12, GOLD, false);
 					favorite.setText(R.string.tagforce_db_favorite_card);
@@ -1181,8 +1264,184 @@ final class TagForce3DeckView extends FrameLayout {
 	}
 
 	private void closeOverlay() {
+		dialogDeck = null;
+		dialogKey = "";
 		overlay.setVisibility(GONE);
 		overlay.removeAllViews();
+	}
+
+	// --- Taking a deck over (confirmation on the lower screen) and the result line ---
+
+	private void showStatus() {
+		String result = source.actionResult();
+		status.setVisibility(result == null ? GONE : VISIBLE);
+		if (result == null) return;
+		status.setText(result);
+		boolean busy = source.actionBusy();
+		int color = busy ? GOLD : source.actionFailed() ? MISSING : OWNED;
+		status.setTextColor(color);
+		status.setBackground(TagForce3SettingsView.box(getContext(), INSET, color, 8));
+	}
+
+	/** What the dialog shows; it is rebuilt when this changes (collection read, place, a running action). */
+	private String takeoverKey(Deck deck) {
+		TagForce3Decks.Plan plan = source.plan(deck);
+		TagForce3Decks.Backup backup = source.backup();
+		return deck.key + "/" + (plan == null ? "-" : plan.owned + "," + plan.lacking + "," + plan.banned.size() + "," + plan.unavailable.size())
+			+ "/" + (backup == null ? "-" : backup.slot + "," + backup.existing) + "/" + source.writeBlock() + "/" + source.actionBusy();
+	}
+
+	private void openTakeover(Deck deck) {
+		Context c = getContext();
+		TagForce3Decks.Database database = source.database();
+		if (database == null) return;
+		if (dialogDeck == null) source.refreshSave();
+		dialogDeck = deck;
+		dialogKey = takeoverKey(deck);
+		overlay.removeAllViews();
+		String name = database.deckName(source.language(), deck);
+		TagForce3Decks.Plan plan = source.plan(deck);
+		TagForce3Decks.Backup backup = source.backup();
+		int block = source.writeBlock();
+
+		LinearLayout box = column(c);
+		box.setBackground(TagForce3SettingsView.box(c, PANEL, GOLD, 10));
+		int pad = dp(c, 10);
+		box.setPadding(pad, pad, pad, pad);
+		LinearLayout head = row(c);
+		head.setGravity(Gravity.CENTER_VERTICAL);
+		head.addView(new TagForce3Icons.Glyph(c, Shape.MY_DECK, GOLD), new LinearLayout.LayoutParams(dp(c, 26), dp(c, 26)));
+		TextView title = label(c, 18, GOLD, true);
+		title.setText(R.string.tagforce_take_title);
+		LinearLayout.LayoutParams titleParams = new LinearLayout.LayoutParams(0, -2, 1);
+		titleParams.leftMargin = dp(c, 6);
+		head.addView(title, titleParams);
+		box.addView(head, new LinearLayout.LayoutParams(-1, -2));
+		TextView deckName = label(c, 16, TEXT, true);
+		deckName.setText(name);
+		deckName.setMaxLines(2);
+		deckName.setEllipsize(TextUtils.TruncateAt.END);
+		LinearLayout.LayoutParams nameParams = new LinearLayout.LayoutParams(-1, -2);
+		nameParams.topMargin = dp(c, 4);
+		box.addView(deckName, nameParams);
+
+		LinearLayout facts = factBox(c);
+		fact(facts, R.string.tagforce_take_sections, c.getString(R.string.tagforce_take_sections_value,
+			deck.main.length, deck.extra.length, deck.side.length));
+		boolean ready = false;
+		if (plan == null) {
+			fact(facts, R.string.tagforce_take_cards, c.getString(R.string.tagforce_db_collection_unknown));
+		} else {
+			fact(facts, R.string.tagforce_take_cards, c.getString(R.string.tagforce_take_cards_value, deck.size(), plan.owned, plan.lacking));
+			ready = plan.allowed();
+		}
+		LinearLayout.LayoutParams factsParams = new LinearLayout.LayoutParams(-1, -2);
+		factsParams.topMargin = dp(c, 6);
+		box.addView(facts, factsParams);
+
+		List<String> notes = new ArrayList<>();
+		List<Integer> noteColors = new ArrayList<>();
+		if (plan != null && plan.problem != TagForce3Decks.Problem.NONE) {
+			notes.add(c.getString(R.string.tagforce_take_invalid));
+			noteColors.add(MISSING);
+		} else if (plan != null && !plan.banned.isEmpty()) {
+			notes.add(c.getString(R.string.tagforce_take_banned, plan.banned.size(), cardNames(plan.banned)));
+			noteColors.add(MISSING);
+		} else if (plan != null && !plan.unavailable.isEmpty()) {
+			notes.add(c.getString(R.string.tagforce_take_unavailable, cardNames(plan.unavailable)));
+			noteColors.add(MISSING);
+		} else if (plan != null && !plan.complete()) {
+			notes.add(c.getResources().getQuantityString(R.plurals.tagforce_take_missing, plan.lacking, plan.lacking, plan.missing.size()));
+			noteColors.add(GOLD);
+		}
+		boolean withoutBackup = false;
+		List<Deck> own = source.ownDecks();
+		String current = c.getString(R.string.tagforce_db_current);
+		if (own != null) for (Deck d : own) if (d.key == TagForce3Decks.CURRENT_KEY) current = database.deckName(source.language(), d);
+		if (backup == null) {
+			notes.add(c.getString(R.string.tagforce_take_backup_unknown));
+			noteColors.add(MUTED);
+			ready = false;
+		} else if (backup.existing) {
+			notes.add(c.getString(R.string.tagforce_take_backup_has, current, backup.slot + 1));
+			noteColors.add(TEXT);
+		} else if (backup.slot >= 0) {
+			notes.add(c.getString(R.string.tagforce_take_backup_will, current, backup.slot + 1));
+			noteColors.add(TEXT);
+		} else {
+			notes.add(c.getString(R.string.tagforce_take_backup_full, current));
+			noteColors.add(MISSING);
+			withoutBackup = true;
+		}
+		if (block != 0) {
+			notes.add(c.getString(block));
+			noteColors.add(MISSING);
+			ready = false;
+		} else if (source.actionBusy()) {
+			ready = false;
+		}
+		notes.add(c.getString(R.string.tagforce_take_keep));
+		noteColors.add(MUTED);
+		for (int i = 0; i < notes.size(); i++) {
+			TextView note = label(c, 13, noteColors.get(i), false);
+			note.setText(notes.get(i));
+			LinearLayout.LayoutParams noteParams = new LinearLayout.LayoutParams(-1, -2);
+			noteParams.topMargin = dp(c, 5);
+			box.addView(note, noteParams);
+		}
+
+		LinearLayout actions = row(c);
+		actions.addView(keyChip(c, R.string.tagforce_take_cancel, this::closeOverlay), new LinearLayout.LayoutParams(0, dp(c, 46), 1));
+		if (plan != null && !plan.complete() && plan.problem == TagForce3Decks.Problem.NONE) {
+			boolean canAdd = block == 0 && !source.actionBusy();
+			TextView addOnly = keyChip(c, R.string.tagforce_take_add_only, () -> {
+				closeOverlay();
+				source.addCards(new LinkedHashMap<>(plan.needed), c.getString(R.string.tagforce_take_add_label, name));
+			});
+			addOnly.setEnabled(canAdd);
+			addOnly.setTextColor(canAdd ? TEXT : MUTED);
+			actions.addView(addOnly, keyParams(c));
+		}
+		int confirmText = plan != null && !plan.complete() ? R.string.tagforce_take_confirm_add
+			: withoutBackup ? R.string.tagforce_take_confirm_unsaved : R.string.tagforce_take_confirm;
+		if (plan != null && !plan.complete() && withoutBackup) confirmText = R.string.tagforce_take_confirm_add_unsaved;
+		boolean finalWithoutBackup = withoutBackup;
+		TextView confirm = keyChip(c, confirmText, () -> {
+			closeOverlay();
+			source.takeOver(deck, name, finalWithoutBackup);
+		});
+		confirm.setEnabled(ready);
+		confirm.setTextColor(ready ? BACKGROUND : MUTED);
+		if (ready) confirm.setBackground(TagForce3SettingsView.box(c, GOLD, GOLD, 8));
+		LinearLayout.LayoutParams confirmParams = new LinearLayout.LayoutParams(0, dp(c, 46), 2);
+		confirmParams.leftMargin = dp(c, 4);
+		actions.addView(confirm, confirmParams);
+		LinearLayout.LayoutParams actionParams = new LinearLayout.LayoutParams(-1, -2);
+		actionParams.topMargin = dp(c, 8);
+		box.addView(actions, actionParams);
+
+		ScrollView scroll = new ScrollView(c);
+		scrollbars(scroll);
+		scroll.addView(box, new FrameLayout.LayoutParams(-1, -2));
+		FrameLayout.LayoutParams boxParams = new FrameLayout.LayoutParams(Math.min(dp(c, 560), getWidth() > 0 ? getWidth() - dp(c, 16) : dp(c, 560)),
+			-2, Gravity.CENTER);
+		overlay.addView(scroll, boxParams);
+		overlay.setOnClickListener(v -> closeOverlay());
+		overlay.setVisibility(VISIBLE);
+	}
+
+	/** Up to four card names for a note, "…" after that. */
+	private String cardNames(List<Integer> ids) {
+		List<String> names = new ArrayList<>();
+		for (int id : ids) {
+			if (names.size() == 4) {
+				names.add("…");
+				break;
+			}
+			TagForce3Data.Brief brief = source.brief(id);
+			names.add(brief == null ? "#" + id : brief.name);
+		}
+		return TextUtils.join(", ", names);
 	}
 
 	private void toggleView() {
@@ -1372,8 +1631,9 @@ final class TagForce3DeckView extends FrameLayout {
 						+ c.getString(R.string.tagforce_db_atk_def, value(card.attack), value(card.defense))
 					: card.type);
 				int copies = source.copies(item.card);
-				row.value.setText("×" + item.count + (copies >= 0 ? "\n" + Math.min(copies, 99) + "/" + item.count : ""));
-				row.value.setTextColor(copies < 0 ? TEXT : copies >= item.count ? OWNED : MISSING);
+				int need = deckNeed.getOrDefault(item.card, item.count);
+				row.value.setText("×" + item.count + (copies >= 0 ? "\n" + Math.min(copies, 99) + "/" + need : ""));
+				row.value.setTextColor(copies < 0 ? TEXT : copies >= need ? OWNED : MISSING);
 			}
 			default -> {}
 		}
@@ -1429,7 +1689,7 @@ final class TagForce3DeckView extends FrameLayout {
 			tile.badge.setText("×" + item.count);
 			tile.badge.setVisibility(VISIBLE);
 			int copies = source.copies(item.card);
-			boolean lacking = copies >= 0 && copies < item.count;
+			boolean lacking = copies >= 0 && copies < deckNeed.getOrDefault(item.card, item.count);
 			tile.missing.setVisibility(lacking ? VISIBLE : GONE);
 			tile.badge.setTextColor(lacking ? MISSING : TEXT);
 			tile.setContentDescription((brief != null ? brief.name : "") + " ×" + item.count

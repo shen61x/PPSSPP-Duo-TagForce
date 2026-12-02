@@ -58,8 +58,8 @@ val gitVersionCode =
 		commitsSinceTag
 
 // PPSSPP Duo version. Bump both for every release.
-val duoVersionName = "0.3.1"
-val duoVersionCode = 12
+val duoVersionName = "0.3.2"
+val duoVersionCode = 13
 // Upstream PPSSPP version we're based on (Duo's own tags are "duo-v*", so they don't interfere).
 val duoUpstreamVersion = "Duo 0.13.0 / PPSSPP d5e4a819"
 val tagforceSourceId = providers.gradleProperty("tagforceSourceId").orElse("local").get()

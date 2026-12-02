@@ -89,7 +89,7 @@ public final class MyMod extends DuoMod {
 | `setModuleWatches(modules[], offsets[], sizes[][, indexOffsets[], indexScales[]])` / `readMemoryWatches(epoch, first, count)` | Watches relative to a loaded module, optionally shifted by `scale * u32[module + indexOffset]` (a slot index the game keeps). Null while a module is missing or after a reset/state load (new epoch). |
 | `setDisplayCrop(rect)` / `setDisplayCropRule(flag, mask, value, rect, nearAge, farAge)` | Main screen shows only part of the 480x272 picture, unstretched (final blit only, all backends). The rule variant is decided on the emu thread every frame from a module flag word, with a window of sample ages for games that show a scene some frames after they set the flag; reset on state load, reset and when the second screen goes inactive. |
 | `setCodePatches(set, module, pointers, offsets, originals, replacements, enabled[, guard, alternates])` / `codePatchState(set)` | Up to 4 patch sets the emu thread keeps in the wanted state every frame and right after a state load (`CoreLifecycle::STATE_LOADED`). A site is code at module + offset (written with JIT invalidation, compared through `Memory::Read_Instruction`) or data at `u32[module + pointer] + offset` (user RAM only). A set changes only as a whole and only while every site holds its original or its replacement word; equal words are guards. `enabled` false or a null module restores the originals. `guard` (module name or null): the set is patched only while that module is loaded too, e.g. main module code during one scene. `alternates` (pairs of site index and word, or null): further known words of a site, the replacements of the set's other variants, so a set can switch variants and accepts a save state made with another one. Never patch a `jal` of a module whose load address you do not check: its target is relocated when the module loads (the main module's words can be relocated exactly from its `.rel.text`). Code is invalidated from the word before each site, because a JIT block ends at its branch and does not cover the delay slot. |
-| `readModuleMemory(address, size, epoch, cb)` / `patchModuleMemory(address, expected, replacement, epoch, cb)` | One-shot read (64 KB) and compare-and-set write, one per frame on the emu thread. A patch writes nothing unless the whole range still equals `expected` and the epoch is current. Only for explicit user actions. |
+| `readModuleMemory(address, size, epoch, cb)` / `patchModuleMemory(address, expected, replacement, epoch, cb)` | One-shot read (64 KB) and compare-and-set write, one per frame on the emu thread. A patch writes nothing unless the whole range still equals `expected` and the epoch is current, and nothing while a PSP utility dialog (savedata, message, keyboard) or the savedata IO thread runs (`__UtilityDialogActive`): it answers `MEMORY_UNAVAILABLE` then. Only for explicit user actions. |
 | `getStatus()` / `getGameIcon()` | Game ID, title, FPS, speed, save slot, pause state. |
 | `setTabBarVisible(false)` | Full-screen mods. A tap on the top edge or a swipe in from the middle of a side edge shows the tabs for 4 s. |
 | `haptic(view)` | Respects the haptics setting. |
@@ -262,14 +262,23 @@ public final class MyMod extends DuoMod {
   first recipe, count, 0) at vaddr 0x111F28; character names via the route table at 0xA6510 (148
   bytes, u16 id = variant << 8 | character, +4 internal name, +64 index into `chr_name_?.bin`, EHP at
   0xFEA04); faces `field/faceicon/mini_bup_<internal name>.gim` (4 × 3 faces of 30 × 40 in a 128 × 128
-  GIM, first neutral). Favourite cards per recipe at 0x1110B8 (u32 count, u32 list). Boosters: 47 rows
+  GIM, first neutral). Destiny cards per recipe at 0x1110B8 (u32 count, u32 list; the game copies them
+  into a duellist's 96-byte Destiny list, BOOT 0x58528). Boosters: 47 rows
   of (u32 group table, u32, u32) at 0xA2650, a group is (u32 list, u32 count), the lists stored right
   before their table; names `pack_name_str_?.bin` (EHP at 0x10D5D4). Save: the 192-byte deck block is
   u32 main, side, extra counts and u16 main[60] at +12, side[15] at +132, extra[15] at +162; the
   current deck is the 364-byte record at +0x4A34 (name +0x4A40, block +0x4A80; accessor 0x52780),
   followed by the characters' current decks; 50 user recipes of 372 bytes from +0x20 (u32 used, name
-  at +4, block at +0x54; accessor 0x5200C). Everything is read only; the recipes are parsed from the
-  BOOT.BIN read that the fingerprint needs anyway (TagForce-Duo `tests/TagForce3DeckTest.java`).
+  at +4, ScePspDateTime at +0x44, block at +0x54, Destiny list at +0x114; accessor 0x5200C). The
+  recipes are parsed from the BOOT.BIN read that the fingerprint needs anyway (TagForce-Duo
+  `tests/TagForce3DeckTest.java`). 0.3.2 writes, after a confirmation on the lower screen: missing cards
+  (card records +0x11BA8, only the deck's cards up to the copies it needs), then user recipes and
+  current deck in one 19,328-byte patch (a free recipe slot gets the old deck the way the game's
+  "Rezept speichern" writes it; the current record gets name, deck block and Destiny list). Only while
+  `modfield` (story field, PDA) or `modtitle` (main menu with a loaded save) is loaded, outside duels and
+  never while a PSP utility dialog runs. Lab (libretro, copies of a test save): written, saved in the
+  game, cold start, loaded: the bytes are back exactly; the free duel uses the deck; "Rezept laden"
+  shows and restores the backup.
   TagForce-Duo builds use PPSSPP's original launcher icons (android/normal/res) and start a game passed by
   ACTION_VIEW with `--pause-menu-exit`, so leaving from the pause menu returns to the frontend (Cocoon
   custom player: `org.tagforceduo.android/org.ppsspp.ppsspp.PpssppActivity`, `game: uri`).

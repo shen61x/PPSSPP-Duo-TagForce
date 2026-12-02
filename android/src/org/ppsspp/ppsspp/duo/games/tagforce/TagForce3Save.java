@@ -38,7 +38,7 @@ final class TagForce3Save {
 	/** Play time ticks are 1/30 s. A gain must happen while the clock runs continuously. */
 	static final int MAX_TICKS_PER_OBSERVATION = 30 * 20;
 	static final int MAX_DP_GAIN = 1_000_000;
-	static final int MAX_COPIES = 99;
+	static final int MAX_COPIES = 99, DECK_COPIES = 3;
 
 	/** Forbidden and limited list in BOOT.BIN: u16 card id, u16 status 0/1/2, 114 entries. */
 	static final int BANLIST_OFFSET = 0x74D0C;
@@ -219,6 +219,40 @@ final class TagForce3Save {
 			result[at + 1] = (byte)((result[at + 1] & 0x80) | minimum);
 		}
 		return result;
+	}
+
+	/**
+	 * Raises only the given cards to the given number of copies (deck recipes: "add missing cards", at most
+	 * the three a deck can hold); every other record stays byte for byte, and no count goes down. A card
+	 * that is not collectible (allowed 0 and not on the ban list) or unknown fails the whole edit.
+	 */
+	static byte[] ensure(byte[] records, int[] ids, Map<Integer, Integer> banlist, Map<Integer, Integer> needed) {
+		checkRecords(records);
+		byte[] result = records.clone();
+		for (Map.Entry<Integer, Integer> entry : needed.entrySet()) {
+			int index = Arrays.binarySearch(ids, entry.getKey());
+			int minimum = entry.getValue();
+			if (index < 0 || minimum < 1 || minimum > DECK_COPIES || !collectible(records, index, ids[index], banlist)) {
+				throw new IllegalArgumentException("Karte " + entry.getKey());
+			}
+			int count = copies(records, index);
+			if (count >= minimum) continue;
+			int at = index * 4;
+			int flags = result[at] & 0xFF;
+			if (count == 0 && (flags & 0x06) == 0) flags |= 0x02;
+			result[at] = (byte)flags;
+			result[at + 1] = (byte)((result[at + 1] & 0x80) | minimum);
+		}
+		return result;
+	}
+
+	/** Copies the second records hold beyond the first (what ensure or fill added). */
+	static int added(byte[] before, byte[] after) {
+		checkRecords(before);
+		checkRecords(after);
+		int added = 0;
+		for (int i = 0; i < CARD_COUNT; i++) added += Math.max(0, copies(after, i) - copies(before, i));
+		return added;
 	}
 
 	enum ListState { GAME, LIFTED, OTHER }

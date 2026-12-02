@@ -34,12 +34,12 @@ final class TagForce3Decks {
 	static final int PACK_NAMES = 0x10D5D4, PACK_NAMES_SIZE = 11888;
 	static final int OWNERS = 0x111F28 + VADDR, OWNER_ROWS = 126, OWNER_ROW = 16;
 	static final int ROUTES = 0xA6510 + VADDR, ROUTE_ROWS = 174, ROUTE_ROW = 148, ROUTE_NAME = 64;
-	static final int FAVORITES = 0x1110B8 + VADDR;
+	static final int DESTINY = 0x1110B8 + VADDR;
 	static final int PACKS = 0xA2650 + VADDR, PACK_ROWS = 47, PACK_ROW = 12;
 	/** Larger lists are the game's collection packs, not a booster with a fixed card list. */
 	static final int MAX_PACK_CARDS = 400;
 	static final int RECIPES = 462;
-	static final int MAIN_MAX = 60, EXTRA_MAX = 15, SIDE_MAX = 15;
+	static final int MAIN_MIN = 40, MAIN_MAX = 60, EXTRA_MAX = 15, SIDE_MAX = 15;
 	static final int PLAYER = 1;
 	/**
 	 * Characters whose neutral face is on the disc: the route table's internal name (variant 0) equals a
@@ -58,11 +58,20 @@ final class TagForce3Decks {
 	static final int BLOCK_SIZE = 192, BLOCK_MAIN = 12, BLOCK_SIDE = 132, BLOCK_EXTRA = 162;
 	/** User recipes: 50 × 372 bytes from save + 0x20 (BOOT 0x5200C; rel_recipeviewer loops 0..49). */
 	static final int OWN_FIRST = 0x20, OWN_STRIDE = 0x174, OWN_SLOTS = 50, OWN_USED = 0, OWN_NAME = 4, OWN_BLOCK = 0x54;
+	/** ScePspDateTime of a user recipe (u16 year, month 1-12, day, hour, minute, second; u32 microseconds). */
+	static final int OWN_DATE = 0x44;
 	/** The deck the player duels with: 364-byte record, name at 0x4A40, deck block at 0x4A80 (BOOT 0x52780). */
 	static final int CURRENT_NAME = 0x4A40, CURRENT_BLOCK = 0x4A80;
 	static final int NAME_BYTES = 64;
 	/** One read of the save covers all user recipes and the current deck. */
-	static final int OWN_READ = OWN_FIRST, OWN_READ_SIZE = CURRENT_BLOCK + BLOCK_SIZE - OWN_FIRST;
+	static final int OWN_READ = OWN_FIRST, OWN_READ_SIZE = CURRENT_BLOCK + BLOCK_SIZE + 96 - OWN_FIRST;
+	/**
+	 * Deck takeovers write only while one of these modules is loaded: the story field (with the PDA) or the
+	 * main menu after loading a save. Both proven in the lab (write, save in the game, cold start, load:
+	 * the bytes are back exactly). Never in a duel, the deck editor (moddeck holds its own copy), the shop
+	 * or while a PSP utility dialog runs (the emulator refuses patches then).
+	 */
+	static final String FIELD_MODULE = "modfield", TITLE_MODULE = "modtitle";
 	/** Keys: recipes 0..461, the current deck, user recipes. */
 	static final int CURRENT_KEY = 1000, OWN_KEY = 1001;
 
@@ -71,16 +80,16 @@ final class TagForce3Decks {
 	static final class Deck {
 		final int key, owner;
 		final String ownName;
-		final int[] main, extra, side, favorites;
+		final int[] main, extra, side, destiny;
 
-		Deck(int key, int owner, String ownName, int[] main, int[] extra, int[] side, int[] favorites) {
+		Deck(int key, int owner, String ownName, int[] main, int[] extra, int[] side, int[] destiny) {
 			this.key = key;
 			this.owner = owner;
 			this.ownName = ownName;
 			this.main = main;
 			this.extra = extra;
 			this.side = side;
-			this.favorites = favorites;
+			this.destiny = destiny;
 		}
 
 		boolean own() { return key >= CURRENT_KEY; }
@@ -231,7 +240,7 @@ final class TagForce3Decks {
 		for (int r = 0; r < RECIPES; r++) {
 			ByteBuffer file = recipesArchive.get(String.format(Locale.ROOT, "RCP%03d.ydc", r));
 			if (file == null) throw invalid("RCP" + r);
-			recipes[r] = ydc(file, r, ownerOf[r], favorites(b, r));
+			recipes[r] = ydc(file, r, ownerOf[r], destiny(b, r));
 		}
 
 		EnumMapLike<String[]> recipeNames = new EnumMapLike<>(), characterNames = new EnumMapLike<>(), packNames = new EnumMapLike<>();
@@ -262,7 +271,7 @@ final class TagForce3Decks {
 		return new Database(recipes, owners, packs(b), recipeNames, characterNames, packNames, ownerNameIndex, routes);
 	}
 
-	private static Deck ydc(ByteBuffer file, int key, int owner, int[] favorites) {
+	private static Deck ydc(ByteBuffer file, int key, int owner, int[] destiny) {
 		if (file.limit() < 14 || file.getInt(0) != 0xCCCCCC01) throw invalid("YDC-Kopf");
 		int at = 8;
 		int[][] sections = new int[3][];
@@ -278,12 +287,16 @@ final class TagForce3Decks {
 			at += count * 2;
 		}
 		if (at != file.limit() || sections[0].length < 20) throw invalid("YDC-Länge");
-		return new Deck(key, owner, null, sections[0], sections[1], sections[2], favorites);
+		return new Deck(key, owner, null, sections[0], sections[1], sections[2], destiny);
 	}
 
-	/** The recipe's favourite cards (vaddr 0x1110B8: u32 count, u32 list); none for most recipes. */
-	private static int[] favorites(ByteBuffer b, int recipe) {
-		int at = FAVORITES + recipe * 8;
+	/**
+	 * The recipe's Destiny cards (vaddr 0x1110B8: u32 count, u32 list), copied by the game into a duellist's
+	 * 96-byte Destiny list (BOOT 0x58528); the player's current deck holds the Start Deck's three. An
+	 * empty list makes the deck editor warn "Destiny-Karte nicht gesetzt" (lab). None for most recipes.
+	 */
+	private static int[] destiny(ByteBuffer b, int recipe) {
+		int at = DESTINY + recipe * 8;
 		check(b, at, 8);
 		int count = b.getInt(at), list = b.getInt(at + 4);
 		if (count <= 0 || count > 8 || list <= 0) return new int[0];
@@ -350,11 +363,17 @@ final class TagForce3Decks {
 		return decks;
 	}
 
+	/** A 192-byte deck block followed by its 96-byte Destiny list (u32 count, up to 46 u16 card ids). */
 	private static Deck deckBlock(ByteBuffer b, int at, int key, String name) {
 		int main = b.getInt(at), side = b.getInt(at + 4), extra = b.getInt(at + 8);
 		if (main < 1 || main > MAIN_MAX || side < 0 || side > SIDE_MAX || extra < 0 || extra > EXTRA_MAX) return null;
+		int destiny = 0;
+		if (at + BLOCK_SIZE + 4 <= b.limit()) {
+			destiny = b.getInt(at + BLOCK_SIZE);
+			if (destiny < 0 || destiny > DESTINY_LIST || at + BLOCK_SIZE + 4 + 2 * destiny > b.limit()) destiny = 0;
+		}
 		return new Deck(key, 0, name, ids(b, at + BLOCK_MAIN, main), ids(b, at + BLOCK_EXTRA, extra),
-			ids(b, at + BLOCK_SIDE, side), new int[0]);
+			ids(b, at + BLOCK_SIDE, side), ids(b, at + BLOCK_SIZE + 4, destiny));
 	}
 
 	private static int[] ids(ByteBuffer b, int at, int count) {
@@ -372,6 +391,180 @@ final class TagForce3Decks {
 		}
 		String result = text.toString().trim();
 		return result.isEmpty() ? fallback : result;
+	}
+
+	// --- Taking a deck over into the game (the player's current deck) ---
+
+	/** The current deck's name, deck block and Destiny list: one contiguous range of 352 bytes. */
+	static final int CURRENT_RECORD = CURRENT_NAME, CURRENT_RECORD_SIZE = NAME_BYTES + BLOCK_SIZE + 96;
+	static final int DESTINY_LIST = 46;
+
+	/** Why a deck cannot become the current deck as it is (the game's limits). */
+	enum Problem { NONE, SIZE, UNKNOWN_CARD, COPIES, DESTINY }
+
+	/** What a takeover needs, checked against the collection (records) and the save's allowed copies. */
+	static final class Plan {
+		final Deck deck;
+		final Problem problem;
+		/** Card id to copies the deck needs (all three sections together), in deck order. */
+		final Map<Integer, Integer> needed = new LinkedHashMap<>();
+		/** Card id to copies the collection lacks. */
+		final Map<Integer, Integer> missing = new LinkedHashMap<>();
+		/** Cards the save's ban list allows fewer copies of than the deck holds. */
+		final List<Integer> banned = new ArrayList<>();
+		/** Cards the save does not let the player own at all (not on the ban list, allowed 0). */
+		final List<Integer> unavailable = new ArrayList<>();
+		/** Copies the collection already covers, and copies it lacks. */
+		int owned, lacking;
+
+		Plan(Deck deck, Problem problem) {
+			this.deck = deck;
+			this.problem = problem;
+		}
+
+		boolean complete() { return missing.isEmpty(); }
+		/** The game accepts the deck: valid, nothing over the ban list, nothing unavailable. */
+		boolean allowed() { return problem == Problem.NONE && banned.isEmpty() && unavailable.isEmpty(); }
+	}
+
+	/**
+	 * Checks a deck against the game's limits (main 40-60, extra and side up to 15, at most three copies,
+	 * Destiny cards in the deck) and against the collection: records are the save's card records (u8 flags,
+	 * u8 copies, u8 allowed copies in bits 0-1), banlist the disc's list (card id to allowed copies).
+	 */
+	static Plan plan(Deck deck, byte[] records, int[] ids, Map<Integer, Integer> banlist) {
+		if (deck == null) throw invalid("Deck");
+		if (records == null || ids == null || records.length != ids.length * 4) throw invalid("Kartenbestand");
+		if (deck.main.length < MAIN_MIN || deck.main.length > MAIN_MAX || deck.extra.length > EXTRA_MAX || deck.side.length > SIDE_MAX) {
+			return new Plan(deck, Problem.SIZE);
+		}
+		Map<Integer, Integer> needed = new LinkedHashMap<>();
+		for (int id : deck.all()) needed.merge(id, 1, Integer::sum);
+		for (Map.Entry<Integer, Integer> entry : needed.entrySet()) {
+			if (Arrays.binarySearch(ids, entry.getKey()) < 0) return new Plan(deck, Problem.UNKNOWN_CARD);
+			if (entry.getValue() > 3) return new Plan(deck, Problem.COPIES);
+		}
+		for (int id : deck.destiny) if (!needed.containsKey(id)) return new Plan(deck, Problem.DESTINY);
+		if (deck.destiny.length > DESTINY_LIST) return new Plan(deck, Problem.DESTINY);
+		Plan plan = new Plan(deck, Problem.NONE);
+		plan.needed.putAll(needed);
+		for (Map.Entry<Integer, Integer> entry : needed.entrySet()) {
+			int id = entry.getKey(), need = entry.getValue();
+			int index = Arrays.binarySearch(ids, id);
+			int copies = records[index * 4 + 1] & 0x7F, allowed = records[index * 4 + 2] & 3;
+			if (need > allowed) {
+				if (banlist != null && banlist.containsKey(id)) plan.banned.add(id);
+				else plan.unavailable.add(id);
+			}
+			plan.owned += Math.min(copies, need);
+			if (copies < need) {
+				plan.missing.put(id, need - copies);
+				plan.lacking += need - copies;
+			}
+		}
+		return plan;
+	}
+
+	/**
+	 * The new bytes for CURRENT_RECORD: name (UTF-16, at most 31 characters, zero padded), the deck
+	 * block (u32 main, side, extra; main at +12, side at +132, extra at +162) and the deck's Destiny list
+	 * (u32 count, up to 46 card ids), as the game copies a recipe for a duellist (BOOT 0x58528).
+	 */
+	static byte[] currentDeck(String name, Deck deck) {
+		if (deck.main.length < MAIN_MIN || deck.main.length > MAIN_MAX || deck.extra.length > EXTRA_MAX || deck.side.length > SIDE_MAX
+				|| deck.destiny.length > DESTINY_LIST) {
+			throw invalid("Deckgröße");
+		}
+		ByteBuffer b = ByteBuffer.allocate(CURRENT_RECORD_SIZE).order(ByteOrder.LITTLE_ENDIAN);
+		String text = name == null ? "" : name;
+		int length = Math.min(text.length(), NAME_BYTES / 2 - 1);
+		for (int i = 0; i < length; i++) {
+			char c = text.charAt(i);
+			b.putChar(2 * i, Character.isISOControl(c) ? ' ' : c);
+		}
+		int block = NAME_BYTES;
+		b.putInt(block, deck.main.length).putInt(block + 4, deck.side.length).putInt(block + 8, deck.extra.length);
+		for (int i = 0; i < deck.main.length; i++) b.putShort(block + BLOCK_MAIN + 2 * i, (short)deck.main[i]);
+		for (int i = 0; i < deck.side.length; i++) b.putShort(block + BLOCK_SIDE + 2 * i, (short)deck.side[i]);
+		for (int i = 0; i < deck.extra.length; i++) b.putShort(block + BLOCK_EXTRA + 2 * i, (short)deck.extra[i]);
+		int destiny = Math.min(deck.destiny.length, DESTINY_LIST);
+		b.putInt(block + BLOCK_SIZE, destiny);
+		for (int i = 0; i < destiny; i++) b.putShort(block + BLOCK_SIZE + 4 + 2 * i, (short)deck.destiny[i]);
+		return b.array();
+	}
+
+	/** Where a takeover keeps the deck that was current until then. */
+	static final class Backup {
+		/** User recipe slot 0..49; -1 when all 50 are in use. */
+		final int slot;
+		/** The slot already holds exactly the current deck (name, cards, Destiny list): nothing is written. */
+		final boolean existing;
+
+		Backup(int slot, boolean existing) {
+			this.slot = slot;
+			this.existing = existing;
+		}
+	}
+
+	/** In OWN_READ bytes: a slot that already holds the current deck, else the first free slot, else -1. */
+	static Backup backupSlot(byte[] own) {
+		ByteBuffer b = ownBytes(own);
+		int record = CURRENT_RECORD - OWN_READ;
+		int free = -1;
+		for (int slot = 0; slot < OWN_SLOTS; slot++) {
+			int at = OWN_FIRST - OWN_READ + slot * OWN_STRIDE;
+			if (b.getInt(at + OWN_USED) == 0) {
+				if (free < 0) free = slot;
+			} else if (same(own, at + OWN_NAME, record, NAME_BYTES) && same(own, at + OWN_BLOCK, record + NAME_BYTES, BLOCK_SIZE + 96)) {
+				return new Backup(slot, true);
+			}
+		}
+		return new Backup(free, false);
+	}
+
+	/** The current deck of OWN_READ bytes; throws when its block is no valid deck (damaged save area). */
+	static Deck current(byte[] own) {
+		Deck deck = deckBlock(ownBytes(own), CURRENT_BLOCK - OWN_READ, CURRENT_KEY, "");
+		if (deck == null) throw invalid("Aktuelles Deck");
+		return deck;
+	}
+
+	/**
+	 * OWN_READ bytes after a takeover, written by the app in one piece. A free backup slot first gets the
+	 * current deck the way the game's "Rezept speichern" writes it (lab, 2 December 2026: u32 1, the name,
+	 * ScePspDateTime, deck block and Destiny list copied from the current deck); then CURRENT_RECORD gets
+	 * the new deck. time: year, month (1-12), day, hour, minute, second. Nothing else changes.
+	 */
+	static byte[] takeover(byte[] own, Deck deck, String name, Backup backup, int[] time) {
+		current(own);
+		byte[] result = own.clone();
+		ByteBuffer b = le(result);
+		int record = CURRENT_RECORD - OWN_READ;
+		if (backup != null && backup.slot >= 0 && !backup.existing) {
+			if (backup.slot >= OWN_SLOTS) throw invalid("Rezeptplatz");
+			int at = OWN_FIRST - OWN_READ + backup.slot * OWN_STRIDE;
+			if (b.getInt(at + OWN_USED) != 0) throw invalid("Rezeptplatz belegt");
+			if (time == null || time.length != 6 || time[0] < 2000 || time[0] > 9999 || time[1] < 1 || time[1] > 12
+					|| time[2] < 1 || time[2] > 31 || time[3] < 0 || time[3] > 23 || time[4] < 0 || time[4] > 59
+					|| time[5] < 0 || time[5] > 59) throw invalid("Zeit");
+			b.putInt(at + OWN_USED, 1);
+			System.arraycopy(own, record, result, at + OWN_NAME, NAME_BYTES);
+			for (int i = 0; i < 6; i++) b.putShort(at + OWN_DATE + 2 * i, (short)time[i]);
+			b.putInt(at + OWN_DATE + 12, 0);
+			System.arraycopy(own, record + NAME_BYTES, result, at + OWN_BLOCK, BLOCK_SIZE + 96);
+		}
+		System.arraycopy(currentDeck(name, deck), 0, result, record, CURRENT_RECORD_SIZE);
+		return result;
+	}
+
+	private static ByteBuffer ownBytes(byte[] own) {
+		if (own == null || own.length != OWN_READ_SIZE) throw invalid("Spielstandausschnitt");
+		return le(own);
+	}
+
+	private static boolean same(byte[] bytes, int a, int b, int length) {
+		for (int i = 0; i < length; i++) if (bytes[a + i] != bytes[b + i]) return false;
+		return true;
 	}
 
 	/** Copies of each card in the collection (CARDS block, index = position in ascending card id). */
@@ -500,7 +693,7 @@ final class TagForce3Decks {
 			String word = firstWord(card.name);
 			if (seriesWords.containsKey(word)) series.merge(word, 1, Integer::sum);
 		}
-		if (deck.favorites.length > 0) cover = deck.favorites[0];
+		if (deck.destiny.length > 0) cover = deck.destiny[0];
 		String bestSeries = "";
 		int bestCount = 5;
 		for (Map.Entry<String, Integer> entry : series.entrySet()) {

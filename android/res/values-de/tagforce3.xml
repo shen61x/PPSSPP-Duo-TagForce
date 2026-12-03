@@ -102,6 +102,12 @@
     <string name="tagforce_tab_duel">Duell</string>
     <string name="tagforce_tab_progress">Spielhilfen</string>
     <string name="tagforce_tab_system">System</string>
+    <string name="tagforce_language">Sprache</string>
+    <string name="tagforce_language_help">Sprache der Karten, Deck-Rezepte und dieser Anzeige. Auto folgt der Sprache des Spiels (Hauptmenü → Spracheinstellungen; ein Spielstand bringt seine eigene mit). Die Kartenbilder sind in allen Sprachen gleich.</string>
+    <string name="tagforce_language_auto">Auto</string>
+    <string name="tagforce_language_status">Spiel: %1$s · angezeigt: %2$s</string>
+    <string name="tagforce_language_unknown">noch nicht erkannt</string>
+    <string name="tagforce_language_fallback">Kartenarchiv %1$s konnte nicht geprüft werden, daher wird Englisch angezeigt.</string>
     <string name="tagforce_text_size">Schriftgröße</string>
     <string name="tagforce_text_size_help">Größe des Kartentexts auf diesem Display. Der Text passt immer in seine Spalte.</string>
     <string name="tagforce_text_normal">Normal</string>
@@ -139,7 +145,7 @@
     <string name="tagforce_collect_help">Ergänzt jede sammelbare Karte auf mindestens ein bzw. drei Exemplare. Spielmarken bleiben ausgenommen.</string>
     <string name="tagforce_savedata_where">im Hauptmenü</string>
     <string name="tagforce_reset_settings">Einstellungen zurücksetzen</string>
-    <string name="tagforce_reset_settings_help">Setzt alles auf dieser Seite auf den Standard (1×, Original-Bildrate, Duo-Spielfeld an, Multiplikatoren ×1). Eine aufgehobene Bannliste wird wiederhergestellt. Spieloptionen gehören zum Spielstand und bleiben.</string>
+    <string name="tagforce_reset_settings_help">Setzt alles auf dieser Seite auf den Standard (1×, Original-Bildrate, Duo-Spielfeld an, Sprache Auto, Multiplikatoren ×1). Eine aufgehobene Bannliste wird wiederhergestellt. Spieloptionen gehören zum Spielstand und bleiben.</string>
     <string name="tagforce_reset">Zurücksetzen</string>
     <string name="tagforce_reset_done">auf Standard gesetzt</string>
     <string name="tagforce_version">Version</string>

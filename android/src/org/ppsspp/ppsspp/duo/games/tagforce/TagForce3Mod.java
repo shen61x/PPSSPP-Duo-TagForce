@@ -86,7 +86,10 @@ public final class TagForce3Mod extends DuoMod implements TagForce3SettingsView.
 	private String editResult = "";
 	private ExecutorService worker;
 	private RamState ram;
-	private Language language;
+	/** Shown language (cards, deck recipes and this screen's texts) and the game's own, last read from RAM. */
+	private Language language, gameLanguage;
+	/** Settings were open when the language changed; they open again once the new catalog is there. */
+	private boolean reopenSettings;
 	private boolean background;
 	// Duel speed diagnostics (logcat): last logged settings and the last pace sample.
 	private String paceSettings = "";
@@ -127,6 +130,16 @@ public final class TagForce3Mod extends DuoMod implements TagForce3SettingsView.
 
 		DiscContent(DiscKey key) { this.key = key; }
 
+		/** Only one card catalog stays in memory: drops the catalogs, indexes and cached texts of other languages. */
+		void keepOnly(Language language) {
+			catalogs.keySet().retainAll(EnumSet.of(language));
+			deckIndex.keySet().retainAll(EnumSet.of(language));
+			briefs.keySet().retainAll(EnumSet.of(language));
+			for (Integer key : metadata.snapshot().keySet()) {
+				if (key / 0x4000 != language.ordinal()) metadata.remove(key);
+			}
+		}
+
 		void trim() {
 			images.evictAll();
 			metadata.evictAll();
@@ -137,7 +150,8 @@ public final class TagForce3Mod extends DuoMod implements TagForce3SettingsView.
 	private static final class RamState {
 		final DiscContent disc;
 		final long epoch;
-		final Language language;
+		/** Catalog language; changes in place when the shown language changes (TagForce3Mod.setLanguage). */
+		Language language;
 		final TagForce3Profile.Tracker tracker = new TagForce3Profile.Tracker();
 		boolean watching, pending;
 		int selected, selectionGeneration, artFailedFor, textFailedFor;
@@ -186,7 +200,10 @@ public final class TagForce3Mod extends DuoMod implements TagForce3SettingsView.
 		background = false;
 		resumeAfterFrame = -1;
 		worker = Executors.newSingleThreadExecutor(action -> new Thread(action, "TagForce3-CardReader"));
-		setLanguage(Language.fromEmulator(context.getStatus().language));
+		language = null;
+		gameLanguage = null;
+		reopenSettings = false;
+		setLanguage(wantedLanguage(context.getStatus().language));
 		return container;
 	}
 
@@ -196,6 +213,7 @@ public final class TagForce3Mod extends DuoMod implements TagForce3SettingsView.
 		settings = null;
 		decks = null;
 		reopenDecks = false;
+		reopenSettings = false;
 		deckRequests.clear();
 		pendingEdit = null;
 		pendingOptions.clear();
@@ -208,17 +226,56 @@ public final class TagForce3Mod extends DuoMod implements TagForce3SettingsView.
 		worker = null;
 	}
 
+	/**
+	 * Switches cards, deck recipes and texts to another language in place. Watches, code patches (16:9,
+	 * speed), the save state and a running deck action (its writes do not depend on the language) stay;
+	 * only the new language's catalog is read and the others are dropped from memory. The selected card is
+	 * read again; open settings or deck recipes open again in the new language.
+	 */
 	private void setLanguage(Language next) {
-		if (view != null) clearSelection();
+		Language previous = language;
 		language = next;
-		Context c = TagForce3Localization.context(host.getContext(), language);
+		if (disc != null) disc.keepOnly(next);
+		RamState active = ram;
+		if (active != null) {
+			active.language = next;
+			active.selected = 0;
+			active.selectionGeneration++;
+			active.artFailedFor = 0;
+			active.textFailedFor = 0;
+		}
+		deckRequests.clear();
+		if (previous != null) {
+			TagForce3DeckView.languageChanged();
+			reopenSettings |= settings != null;
+			reopenDecks |= decks != null;
+			Log.i(TAG, "Tag Force 3: language " + previous + " -> " + next);
+		}
+		settings = null;
 		decks = null;
-		reopenDecks = false;
+		Context c = TagForce3Localization.context(host.getContext(), language);
 		view = new TagForce3View(c, this::openSettings, this::openDecks, this::nextDuelSpeed, largeText());
 		view.hubVersion(appVersion().split(" ", 2)[0]);
 		view.speed(duelSpeed(), fps60() && TagForce3Profile.fps60Supported(duelSpeed()), 0);
 		container.removeAllViews();
 		container.addView(view, new FrameLayout.LayoutParams(-1, -1));
+	}
+
+	/** See TagForce3Data.Language.shown: settings choice, game language, last seen, emulator language. */
+	private Language wantedLanguage(String emulator) {
+		Language chosen = Language.fromTag(preferences.getString(TagForce3SettingsView.LANGUAGE, ""));
+		Language remembered = Language.fromTag(preferences.getString(TagForce3SettingsView.GAME_LANGUAGE, ""));
+		return Language.shown(chosen, gameLanguage, remembered, emulator, disc != null ? disc.rejectedCatalogs : null);
+	}
+
+	/** The game's language from the save work area (every status); kept for the next start. */
+	private void observeGameLanguage(TagForce3Save.View save) {
+		Language game = TagForce3Save.language(save);
+		if (game == null || game == gameLanguage) return;
+		gameLanguage = game;
+		preferences.edit().putString(TagForce3SettingsView.GAME_LANGUAGE, game.tag).apply();
+		Log.i(TAG, "Tag Force 3: game language " + game);
+		refreshSettings();
 	}
 
 	@Override public void onDiscChanged(long generation) {
@@ -257,10 +314,10 @@ public final class TagForce3Mod extends DuoMod implements TagForce3SettingsView.
 			if (ram != null) clearSelection();
 			return;
 		}
-		Language next = Language.fromEmulator(status.language);
-		if (next != language) setLanguage(next);
 		DiscKey key = new DiscKey(status.path, status.discVersion, status.discGeneration);
 		if (disc == null || !disc.key.equals(key)) disc = new DiscContent(key);
+		Language next = wantedLanguage(status.language);
+		if (next != language) setLanguage(next);
 		if (ram == null || ram.disc != disc || ram.epoch != status.epoch) {
 			clearSelection();
 			if (ram != null) dropDeckAction();
@@ -277,6 +334,17 @@ public final class TagForce3Mod extends DuoMod implements TagForce3SettingsView.
 		}
 		boolean paused = status.isPauseMenu() || status.stepping;
 		if (active.catalog() == null) {
+			// The game's language is known before any catalog is read, so the right one is read first.
+			if (disc.stage >= TagForce3Profile.COMMON_STAGES) {
+				if (!active.watching) {
+					active.watching = host.setModuleWatches(TagForce3Profile.MODULES, TagForce3Profile.OFFSETS,
+						TagForce3Profile.SIZES, TagForce3Profile.INDEX_OFFSETS, TagForce3Profile.INDEX_SCALES);
+				} else {
+					observeGameLanguage(TagForce3Save.View.of(host.readMemoryWatches(active.epoch,
+						TagForce3Profile.DUEL_WATCHES, TagForce3Profile.SAVE_WATCHES)));
+					if (wantedLanguage(status.language) != language) return;
+				}
+			}
 			if (active.verificationFailure != null) {
 				view.retry(active.verificationFailure == Failure.IO ? R.string.tagforce_disc_io_failed
 					: R.string.tagforce_disc_worker, () -> active.verificationFailure = null);
@@ -289,6 +357,10 @@ public final class TagForce3Mod extends DuoMod implements TagForce3SettingsView.
 		}
 		view.available(true);
 		view.message(0);
+		if (reopenSettings && view.page() == null) {
+			reopenSettings = false;
+			openSettings(-1);
+		}
 		if (!active.watching) {
 			active.watching = host.setModuleWatches(TagForce3Profile.MODULES, TagForce3Profile.OFFSETS, TagForce3Profile.SIZES,
 				TagForce3Profile.INDEX_OFFSETS, TagForce3Profile.INDEX_SCALES);
@@ -350,6 +422,7 @@ public final class TagForce3Mod extends DuoMod implements TagForce3SettingsView.
 		TagForce3Save.View current = TagForce3Save.View.of(host.readMemoryWatches(active.epoch,
 			TagForce3Profile.DUEL_WATCHES, TagForce3Profile.SAVE_WATCHES));
 		active.save = current;
+		observeGameLanguage(current);
 		boolean wasLoaded = previous != null && previous.loaded;
 		active.friendBlock = host.readMemoryWatches(active.epoch, TagForce3Profile.FRIEND_WATCH, 1);
 		active.friendCap = TagForce3Save.friendshipCap(host.readMemoryWatches(active.epoch, TagForce3Profile.CHAPTER_WATCH, 1));
@@ -565,13 +638,46 @@ public final class TagForce3Mod extends DuoMod implements TagForce3SettingsView.
 		refreshSettings();
 	}
 
+	@Override public int languageChoice() {
+		Language chosen = Language.fromTag(preferences.getString(TagForce3SettingsView.LANGUAGE, ""));
+		return Math.max(0, Arrays.asList(Language.CHOICES).indexOf(chosen));
+	}
+
+	/** 0 automatic (the game's language), else a fixed language; the screen switches on the next status. */
+	@Override public void setLanguageChoice(int choice) {
+		if (choice < 0 || choice >= Language.CHOICES.length) return;
+		Language chosen = Language.CHOICES[choice];
+		preferences.edit().putString(TagForce3SettingsView.LANGUAGE, chosen == null ? "auto" : chosen.tag).apply();
+		Log.i(TAG, "Tag Force 3: language choice " + (chosen == null ? "auto" : chosen));
+		refreshSettings();
+	}
+
+	@Override public String languageStatus() {
+		if (view == null) return "";
+		Context c = view.getContext();
+		String game = gameLanguage != null ? gameLanguage.name : c.getString(R.string.tagforce_language_unknown);
+		String text = c.getString(R.string.tagforce_language_status, game, language.name);
+		DiscContent content = disc;
+		if (content != null && !content.rejectedCatalogs.isEmpty() && language == Language.EN) {
+			StringBuilder names = new StringBuilder();
+			for (Language rejected : content.rejectedCatalogs) {
+				if (rejected == Language.EN) continue;
+				if (names.length() > 0) names.append(", ");
+				names.append(rejected.name);
+			}
+			if (names.length() > 0) text += "\n" + c.getString(R.string.tagforce_language_fallback, names);
+		}
+		return text;
+	}
+
 	/** Back to the defaults of every setting of this screen. Game options belong to the save and stay. */
 	@Override public void resetSettings() {
 		if (banlistLifted()) setBanlistLifted(false);
 		SharedPreferences.Editor edit = preferences.edit();
 		for (String key : new String[] {TagForce3SettingsView.DUO_FIELD, TagForce3SettingsView.LARGE_TEXT,
 				TagForce3SettingsView.DUEL_SPEED, TagForce3SettingsView.FPS60, TagForce3SettingsView.DP_FACTOR,
-				TagForce3SettingsView.FRIEND_FACTOR, TagForce3SettingsView.FAST_BOOSTERS, TagForce3SettingsView.LIFT_BANLIST}) {
+				TagForce3SettingsView.FRIEND_FACTOR, TagForce3SettingsView.FAST_BOOSTERS, TagForce3SettingsView.LIFT_BANLIST,
+				TagForce3SettingsView.LANGUAGE}) {
 			edit.remove(key);
 		}
 		edit.apply();
@@ -818,6 +924,7 @@ public final class TagForce3Mod extends DuoMod implements TagForce3SettingsView.
 		dropDeckAction();
 		pendingOptions.clear();
 		reopenDecks = false;
+		reopenSettings = false;
 		wasInDuel = false;
 		closePage();
 		view.available(false);
@@ -893,14 +1000,17 @@ public final class TagForce3Mod extends DuoMod implements TagForce3SettingsView.
 					finishCommonStage(target, failure);
 				});
 		} else {
-			read(target, target.language.path(), 0, target.language.size, bytes -> {
-				TagForce3Profile.checkHash(bytes, target.language.hash);
-				TagForce3Data.Catalog catalog = new TagForce3Data.Catalog(bytes, target.language);
+			// Only the shown language's archive is read; a language change while it loads discards it.
+			Language lang = target.language;
+			read(target, lang.path(), 0, lang.size, bytes -> {
+				TagForce3Profile.checkHash(bytes, lang.hash);
+				TagForce3Data.Catalog catalog = new TagForce3Data.Catalog(bytes, lang);
 				content.index.checkCoverage(catalog);
 				return catalog;
 			}, (catalog, failure) -> {
+				if (lang != target.language) return;
 				if (failure == null) {
-					content.catalogs.put(target.language, catalog);
+					content.catalogs.put(lang, catalog);
 					if (content.ids == null) {
 						try {
 							int[] ids = TagForce3Save.checkIds(catalog.ids());
@@ -910,9 +1020,11 @@ public final class TagForce3Mod extends DuoMod implements TagForce3SettingsView.
 							Log.w(TAG, "Tag Force 3: save functions unavailable: " + e.getMessage());
 						}
 					}
-					Log.i(TAG, "Tag Force 3: disc generation " + content.key.generation() + " verified (" + target.language + ")");
+					Log.i(TAG, "Tag Force 3: disc generation " + content.key.generation() + " verified (" + lang + ")");
 				} else if (failure == Failure.CONTENT) {
-					content.rejectedCatalogs.add(target.language);
+					// A damaged or changed archive: English is shown instead (wantedLanguage), never mixed data.
+					content.rejectedCatalogs.add(lang);
+					Log.w(TAG, "Tag Force 3: card archive " + lang.archive + " rejected");
 				} else {
 					target.verificationFailure = failure;
 				}
@@ -929,8 +1041,10 @@ public final class TagForce3Mod extends DuoMod implements TagForce3SettingsView.
 	private void loadCard(RamState target, int id) {
 		int generation = target.selectionGeneration;
 		TagForce3Data.Catalog catalog = target.catalog();
+		int key = target.metadataKey(id);
 		execute(target, () -> catalog.card(id), (card, failure) -> {
-			if (card != null) target.disc.metadata.put(target.metadataKey(id), card);
+			// The key of the language read; a language change meanwhile also changes the selection generation.
+			if (card != null) target.disc.metadata.put(key, card);
 			if (!stillSelected(target, id, generation)) return;
 			if (card == null) {
 				view.cardUnavailable();
@@ -1142,8 +1256,9 @@ public final class TagForce3Mod extends DuoMod implements TagForce3SettingsView.
 					finish(request, false);
 					return;
 				}
+				int key = active.metadataKey(id);
 				execute(active, () -> catalog.card(id), (card, failure) -> {
-					if (card != null) content.metadata.put(active.metadataKey(id), card);
+					if (card != null) content.metadata.put(key, card);
 					finish(request, false);
 				});
 			}
@@ -1157,7 +1272,7 @@ public final class TagForce3Mod extends DuoMod implements TagForce3SettingsView.
 				long start = SystemClock.elapsedRealtime();
 				execute(active, () -> TagForce3Decks.index(content.decks, catalog), (index, failure) -> {
 					if (index != null) {
-						content.deckIndex.put(lang, index);
+						if (lang == active.language) content.deckIndex.put(lang, index);
 						Log.i(TAG, "Tag Force 3: deck index " + lang + " in " + (SystemClock.elapsedRealtime() - start) + " ms");
 					} else {
 						content.indexFailed.add(lang);

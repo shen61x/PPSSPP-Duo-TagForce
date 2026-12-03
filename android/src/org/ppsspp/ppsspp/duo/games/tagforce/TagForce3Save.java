@@ -48,6 +48,16 @@ final class TagForce3Save {
 
 	private TagForce3Save() {}
 
+	/**
+	 * The game's own language, read from the option bytes (+0xFE04 bits 0-2) of the work area. BOOT.BIN
+	 * builds every language-dependent file name from it (getter at vaddr 0x53B80, 34 callers, among them
+	 * "cardinfo_" + the 3-letter code at 0x2E684), the boot language screen and "Language Settings" of the
+	 * main menu set it, and a loaded save brings its own. Null while unknown (0 before boot).
+	 */
+	static TagForce3Data.Language language(View view) {
+		return view == null ? null : TagForce3Data.Language.fromGame(view.options[0] & 7);
+	}
+
 	static TagForce3Profile.ModuleField field(int offset) { return new TagForce3Profile.ModuleField(MODULE, BASE + offset, INDEX, INDEX_SCALE); }
 
 	/** Header and profile watch contents of one frame. */
@@ -123,7 +133,7 @@ final class TagForce3Save {
 
 	// Options (+0xFE04..+0xFE06), mapped with separate test states by flipping single bits and
 	// reading the game's own options screen:
-	// FE04: bits 0-2 game language (never touched), bit 3 tutorial, bits 4-5 message speed 0-2.
+	// FE04: bits 0-2 game language (never written, see language()), bit 3 tutorial, bits 4-5 message speed 0-2.
 	// FE05: bits 3-4 card animation 0-3, bit 5 duel effects, bit 7 confirm card activation.
 	// FE06: bit 0 auto draw, bits 1-2 chain dialog, bit 3 manual placement, bit 4 Destiny Draw.
 	// Values as the options screen shows them: message speed 0 slow, 1 normal, 2 fast; card animation

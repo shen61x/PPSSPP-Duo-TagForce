@@ -102,6 +102,12 @@
     <string name="tagforce_tab_duel">Duel</string>
     <string name="tagforce_tab_progress">Cheats</string>
     <string name="tagforce_tab_system">System</string>
+    <string name="tagforce_language">Language</string>
+    <string name="tagforce_language_help">Language of the cards, deck recipes and this screen. Auto follows the game\'s own language (main menu → Language Settings; a save brings its own). Card pictures are the same in every language.</string>
+    <string name="tagforce_language_auto">Auto</string>
+    <string name="tagforce_language_status">Game: %1$s · shown: %2$s</string>
+    <string name="tagforce_language_unknown">not detected yet</string>
+    <string name="tagforce_language_fallback">Card archive %1$s could not be verified, so English is shown.</string>
     <string name="tagforce_text_size">Text size</string>
     <string name="tagforce_text_size_help">Size of the card text on this screen. The text always fits its column.</string>
     <string name="tagforce_text_normal">Normal</string>
@@ -139,7 +145,7 @@
     <string name="tagforce_collect_help">Gives every collectable card at least one or three copies. Tokens are left out.</string>
     <string name="tagforce_savedata_where">in the main menu</string>
     <string name="tagforce_reset_settings">Reset settings</string>
-    <string name="tagforce_reset_settings_help">Sets everything on this screen back to the defaults (1×, original frame rate, Duo field on, multipliers ×1). A lifted ban list is restored. Game options belong to the save and stay.</string>
+    <string name="tagforce_reset_settings_help">Sets everything on this screen back to the defaults (1×, original frame rate, Duo field on, language Auto, multipliers ×1). A lifted ban list is restored. Game options belong to the save and stay.</string>
     <string name="tagforce_reset">Reset</string>
     <string name="tagforce_reset_done">back to defaults</string>
     <string name="tagforce_version">Version</string>

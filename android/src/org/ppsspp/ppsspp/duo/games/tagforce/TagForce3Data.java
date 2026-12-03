@@ -16,6 +16,7 @@ public final class TagForce3Data {
 	public static final String CARD_PATH = "disc0:/PSP_GAME/USRDIR/duelsys/cardinfo_ger.ehp";
 	public static final String ART_PATH = "disc0:/PSP_GAME/USRDIR/card/cardj_a.cip";
 	public static final String BOOT_PATH = "disc0:/PSP_GAME/SYSDIR/BOOT.BIN";
+	/** Size of cardinfo_ger.ehp, the largest of the five card archives. */
 	public static final int CATALOG_SIZE = 599616;
 	public static final int ART_INDEX_SIZE = 0x88B0;
 	public static final int JPEG_HEADER_OFFSET = 0x9D42C;
@@ -24,23 +25,67 @@ public final class TagForce3Data {
 	private static final int MAX_TEXT = 8192;
 	private static final int FIRST_CARD_ID = 3720;
 	private static final Pattern TOKEN = Pattern.compile("\\$d(\\d{3})|\\$m(\\d{4})|\\$R([^\\s(]*)\\([^)]*\\)");
+	/**
+	 * The five card archives of the European disc. The order is the order of the term tables in
+	 * TagForce3Terms and of cached card keys; gameCode is the game's own language number (save work area
+	 * +0xFE04 bits 0-2, BOOT.BIN table at vaddr 0x74C88: 0 jpn, 1 eng, 2 ger, 3 fra, 4 ita, 5 spa).
+	 */
 	public enum Language {
-		EN("eng", "E", 532944, "5a3b872369b24b978077083c6e9593819edf1a60f543c295a063083d110cf9ab"),
-		DE("ger", "G", CATALOG_SIZE, "adf11d930c74e1cab8b5f954f96e12dc642036874c32d220a246156dc36774f0");
+		EN("eng", "E", "en", "English", 1, 532944, "5a3b872369b24b978077083c6e9593819edf1a60f543c295a063083d110cf9ab"),
+		DE("ger", "G", "de", "Deutsch", 2, CATALOG_SIZE, "adf11d930c74e1cab8b5f954f96e12dc642036874c32d220a246156dc36774f0"),
+		FR("fra", "F", "fr", "Français", 3, 591712, "3008aac641501b0cb2470ab38eb573d9b27ce6b157d9b0c2289d10f57075010b"),
+		IT("ita", "I", "it", "Italiano", 4, 586768, "88320a5d7e023c4c9a5897f4050d80a2853c39479ff0365db9679bf14016f500"),
+		ES("spa", "S", "es", "Español", 5, 584976, "053aaedf0c4892f2c66947c8b3728f9a1c6a3baa3227f4d12a2a93665ab2afa9");
 
-		public final String archive;
+		/** The choices of the settings, in their order: automatic (null), then Deutsch, English, Español, Français, Italiano. */
+		public static final Language[] CHOICES = {null, DE, EN, ES, FR, IT};
+
+		/** name: the language's own name, as the game's language screen shows it. */
+		public final String archive, tag, name;
 		final String suffix, hash;
-		final int size;
+		final int size, gameCode;
 
-		Language(String code, String suffix, int size, String hash) {
+		Language(String code, String suffix, String tag, String name, int gameCode, int size, String hash) {
 			archive = "cardinfo_" + code + ".ehp";
 			this.suffix = suffix;
+			this.tag = tag;
+			this.name = name;
+			this.gameCode = gameCode;
 			this.size = size;
 			this.hash = hash;
 		}
 
+		/** The emulator's UI language ("de_DE", "fr-FR", …); every other language gives English. */
 		public static Language fromEmulator(String code) {
-			return code != null && (code.equals("de") || code.startsWith("de_") || code.startsWith("de-")) ? DE : EN;
+			if (code != null) {
+				for (Language language : values()) {
+					if (code.equals(language.tag) || code.startsWith(language.tag + "_") || code.startsWith(language.tag + "-")) return language;
+				}
+			}
+			return EN;
+		}
+
+		/** The game's language number, or null for 0 (Japanese, not on this disc, also the value before boot) and 6/7. */
+		public static Language fromGame(int code) {
+			for (Language language : values()) if (language.gameCode == code) return language;
+			return null;
+		}
+
+		/** A stored choice ("de", "en", "es", "fr", "it"), or null for "auto" and anything unknown. */
+		public static Language fromTag(String tag) {
+			for (Language language : values()) if (language.tag.equals(tag)) return language;
+			return null;
+		}
+
+		/**
+		 * The language the companion shows: the user's choice, else the game's own language, else the one
+		 * seen last time, else the emulator's. A card archive that failed its check (missing, changed or
+		 * damaged) falls back to English, so texts of two languages never mix.
+		 */
+		public static Language shown(Language chosen, Language game, Language remembered, String emulator,
+				java.util.Set<Language> rejected) {
+			Language wanted = chosen != null ? chosen : game != null ? game : remembered != null ? remembered : fromEmulator(emulator);
+			return rejected != null && rejected.contains(wanted) ? EN : wanted;
 		}
 
 		String path() { return "disc0:/PSP_GAME/USRDIR/duelsys/" + archive; }

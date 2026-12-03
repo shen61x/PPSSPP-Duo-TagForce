@@ -41,6 +41,9 @@ final class TagForce3SettingsView extends LinearLayout {
 	static final String DUO_FIELD = "duoField";
 	static final String DUEL_SPEED = "duelSpeed";
 	static final String FPS60 = "fps60";
+	/** Language choice ("auto", "de", "en", "es", "fr", "it") and the game language seen last (kept for the next start). */
+	static final String LANGUAGE = "language";
+	static final String GAME_LANGUAGE = "gameLanguage";
 	/** Keys of 0.2.6 and before that are gone (the "fast duels" preset); removed on start. */
 	static final String[] OBSOLETE = {"fastDuels", "rememberedDuelOptions"};
 	private static final int[] FACTORS = {1, 2, 3, 5, 10};
@@ -59,6 +62,11 @@ final class TagForce3SettingsView extends LinearLayout {
 		void setDuelSpeed(int speed);
 		boolean fps60();
 		void setFps60(boolean on);
+		/** Index into TagForce3Data.Language.CHOICES: 0 automatic, then Deutsch, English, Español, Français, Italiano. */
+		int languageChoice();
+		void setLanguageChoice(int choice);
+		/** The game's language and the shown one, and a note when a damaged archive made it English. */
+		String languageStatus();
 		/** The option's value in the loaded save, or -1 while no save is loaded. */
 		int gameOption(Option option);
 		void setGameOption(Option option, int value);
@@ -239,6 +247,25 @@ final class TagForce3SettingsView extends LinearLayout {
 			new int[] {R.string.tagforce_fps_original, R.string.tagforce_fps_60},
 			() -> features.fps60() && TagForce3Profile.fps60Supported(features.duelSpeed()) ? 1 : 0, v -> features.setFps60(v == 1),
 			v -> v == 0 || TagForce3Profile.fps60Supported(features.duelSpeed()));
+		language();
+	}
+
+	/** Automatic (the game's own language) or one of the five languages of the disc, named in their own language. */
+	private void language() {
+		Context c = getContext();
+		TagForce3Data.Language[] choices = TagForce3Data.Language.CHOICES;
+		String[] labels = new String[choices.length];
+		for (int i = 0; i < choices.length; i++) labels[i] = choices[i] == null ? c.getString(R.string.tagforce_language_auto) : choices[i].name;
+		Row row = segmentsText(Shape.LANGUAGE, R.string.tagforce_language, R.string.tagforce_language_help, labels,
+			features::languageChoice, features::setLanguageChoice, v -> true);
+		TextView value = label(c, 13, TEXT, false);
+		value.setLineSpacing(0, 1.1f);
+		value.setPadding(dp(c, 36), dp(c, 4), 0, 0);
+		row.addView(value, new LayoutParams(-1, -2));
+		refreshers.add(() -> {
+			String text = features.languageStatus();
+			if (!text.contentEquals(value.getText())) value.setText(text);
+		});
 	}
 
 	private void duel() {
@@ -401,7 +428,7 @@ final class TagForce3SettingsView extends LinearLayout {
 		segmentsText(shape, title, help, text, get, set, enabled);
 	}
 
-	private void segmentsText(Shape shape, int title, int help, String[] labels, IntSupplier get, IntConsumer set, IntPredicate enabled) {
+	private Row segmentsText(Shape shape, int title, int help, String[] labels, IntSupplier get, IntConsumer set, IntPredicate enabled) {
 		boolean stacked = labels.length >= 4;
 		Row row = new Row(shape, title, help, stacked);
 		Context c = getContext();
@@ -415,8 +442,14 @@ final class TagForce3SettingsView extends LinearLayout {
 			TextView cell = label(c, 14, TEXT, true);
 			cell.setText(labels[i]);
 			cell.setGravity(Gravity.CENTER);
-			cell.setSingleLine(true);
 			cell.setMinWidth(dp(c, stacked ? 0 : 58));
+			if (stacked) {
+				// Equal cells: long names (Français, Italiano) shrink to fit one line (needs maxLines, not singleLine).
+				cell.setMaxLines(1);
+				cell.setAutoSizeTextTypeUniformWithConfiguration(10, 14, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
+			} else {
+				cell.setSingleLine(true);
+			}
 			cell.setPadding(dp(c, 8), 0, dp(c, 8), 0);
 			cell.setOnClickListener(v -> {
 				select(row);
@@ -440,6 +473,7 @@ final class TagForce3SettingsView extends LinearLayout {
 					+ (allowed ? "" : " · " + c.getString(R.string.tagforce_not_available)));
 			}
 		});
+		return row;
 	}
 
 	/** A game option of the loaded save: two values as a switch, more as segments. */

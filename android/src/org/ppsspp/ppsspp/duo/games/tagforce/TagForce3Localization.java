@@ -6,7 +6,7 @@ import android.content.Context;
 import android.content.res.Configuration;
 import java.util.Locale;
 
-/** Resolve resources in the emulator's language while keeping the display configuration. */
+/** Resolve resources in one of the five languages while keeping the display configuration. */
 public final class TagForce3Localization {
 	private TagForce3Localization() {}
 
@@ -16,7 +16,7 @@ public final class TagForce3Localization {
 
 	static Context context(Context base, TagForce3Data.Language language) {
 		Configuration configuration = new Configuration(base.getResources().getConfiguration());
-		configuration.setLocale(language == TagForce3Data.Language.DE ? Locale.GERMAN : Locale.ENGLISH);
+		configuration.setLocale(Locale.forLanguageTag(language.tag));
 		return base.createConfigurationContext(configuration);
 	}
 }

@@ -129,6 +129,15 @@ final class TagForce3DeckView extends FrameLayout {
 		state.deck = -1;
 		state.card = 0;
 	}
+	/**
+	 * Archetype groups are named in the shown language ("Krieger", "Guerriero"); after a language change
+	 * the remembered group would match nothing, so that tab goes back to its group list.
+	 */
+	static void languageChanged() {
+		if (state.tab == Tab.ARCHETYPES) state.level = 0;
+		state.group = "";
+	}
+
 	private final Source source;
 	private final LinearLayout tabs, panel, left, right;
 	private final TextView panelTitle, position;

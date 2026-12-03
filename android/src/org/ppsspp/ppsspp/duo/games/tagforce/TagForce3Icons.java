@@ -128,7 +128,7 @@ final class TagForce3Icons {
 	enum Shape {
 		SETTINGS, DISPLAY, DUEL, FIELD, TEXT, FPS, SPEED, DRAW, ANIMATION, EFFECTS, MESSAGE,
 		CONFIRM, PLACEMENT, DESTINY, DP, FRIEND, CARDS, BOOSTER, BANLIST, SAVE, RESET, INFO, CLOSE,
-		DECKS, WAND, SEARCH, GRID, LIST, STAR, STAR_FILLED, PERSON, GROUP, MY_DECK, BACK, FILTER
+		DECKS, WAND, SEARCH, GRID, LIST, STAR, STAR_FILLED, PERSON, GROUP, MY_DECK, BACK, FILTER, LANGUAGE
 	}
 
 	static final class Glyph extends View {
@@ -286,6 +286,15 @@ final class TagForce3Icons {
 					canvas.drawArc(oval, 300, 300, false, line);
 					seg(canvas, u, 18, 3.5f, 18, 7.5f);
 					seg(canvas, u, 18, 7.5f, 14, 7.5f);
+				}
+				case LANGUAGE -> {
+					// Globe: outline, equator, two parallels and a meridian ellipse.
+					circle(canvas, u, 12, 12, 9.5f);
+					seg(canvas, u, 2.5f, 12, 21.5f, 12);
+					seg(canvas, u, 4.5f, 7.5f, 19.5f, 7.5f);
+					seg(canvas, u, 4.5f, 16.5f, 19.5f, 16.5f);
+					oval.set(8 * u, 2.5f * u, 16 * u, 21.5f * u);
+					canvas.drawOval(oval, line);
 				}
 				case INFO -> {
 					circle(canvas, u, 12, 12, 9.5f);

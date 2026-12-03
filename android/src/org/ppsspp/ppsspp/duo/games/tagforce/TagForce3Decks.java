@@ -113,7 +113,7 @@ final class TagForce3Decks {
 		}
 	}
 
-	/** Recipes, owners, names in both languages and booster lists. */
+	/** Recipes, owners, names in all five languages and booster lists. */
 	static final class Database {
 		final Deck[] recipes;
 		final int[] owners;
@@ -198,7 +198,7 @@ final class TagForce3Decks {
 		}
 	}
 
-	/** Two-language table without java.util.EnumMap generics noise. */
+	/** Table per language without java.util.EnumMap generics noise. */
 	static final class EnumMapLike<T> {
 		private final Object[] values = new Object[Language.values().length];
 
@@ -266,7 +266,10 @@ final class TagForce3Decks {
 		}
 		for (int row = 0; row < OWNER_ROWS; row++) {
 			Integer index = ownerNameIndex.get(owners[row * 3]);
-			if (index == null || index < 0 || index >= characterNames.get(Language.DE).length) throw invalid("Charaktername");
+			if (index == null || index < 0) throw invalid("Charaktername");
+			for (Language language : Language.values()) {
+				if (index >= characterNames.get(language).length) throw invalid("Charaktername");
+			}
 		}
 		return new Database(recipes, owners, packs(b), recipeNames, characterNames, packNames, ownerNameIndex, routes);
 	}
@@ -648,7 +651,33 @@ final class TagForce3Decks {
 		"Armed", "Mechanical", "Final", "Divine", "Holy", "Sacred", "Grand", "Masked", "Silent", "Shining", "Dragon",
 		"Card", "Monster", "Spell", "Trap", "Attribute", "Curse", "Soul", "Light", "Mask", "Book", "Sword", "Armor",
 		"Return", "Spirit", "Warrior", "Master", "Guardian", "Chaos", "Phantom", "Cursed", "Crimson", "Blue-Eyes",
-		"Red-Eyes", "Alien", "Arcana", "Amazoness", "Clear", "Metal", "Familiar", "Psychic", "Zombie"));
+		"Red-Eyes", "Alien", "Arcana", "Amazoness", "Clear", "Metal", "Familiar", "Psychic", "Zombie",
+		// French, Italian and Spanish names start with the noun ("Dragon Blanc…", "Drago…", "Dragón…"): the
+		// frequent plain nouns and adjectives of the three catalogs. Real series stay (Cyber, Néos, Nuagien,
+		// Gladiatore, Arcidemone, Héroe, Eroe, Bestia for the Spanish Gladiator Beasts), and words that are
+		// English series candidates too (Fusion, Double, Ritual, Destruction) are not added, so English and
+		// German group exactly as before.
+		"Jeton", "Chevalier", "Guerrier", "Soldat", "Bête", "Esprit", "Force", "Magicien", "Maître", "Seigneur",
+		"Épée", "Gardien", "Insecte", "Canon", "Grand", "Barrière", "Statue", "Reine", "Démon", "Explosion",
+		"Miroir", "Oiseau", "Chasseur", "Rituel", "Homme", "Garde", "Dame", "Serpent", "Fantôme", "Spadassin",
+		"Crâne", "Malédiction", "Tortue", "Masque", "Chaîne", "Armure", "Sorcier", "Bouclier", "Ange",
+		"Unité", "Grenouille", "Ogre", "Loup", "Tigre", "Plante", "Poisson", "Attaque",
+		"Empereur", "Invocateur", "Zone", "Lézard", "Jugement", "Lumière", "Trappe", "Chien", "Elfe", "Jarre",
+		"Princesse", "L'Esprit", "Tête", "Chat", "Scarabée", "Clown",
+		"Drago", "Segna", "Cavaliere", "Guerriero", "Soldato", "Spirito", "Grande", "Mago", "Energia", "Insetto",
+		"Spada", "Esplosione", "Guardiano", "Verme", "Maestro", "Muro", "Uomo", "Uccello", "Demone", "Statua",
+		"Fata", "Tartaruga", "Serpente", "Spadaccino", "Specchio", "Pesce", "Attacco", "Fusione", "Signore",
+		"Barriera", "Stregone", "Orco", "Maschera", "Armatura", "Cannone", "Guardia", "Buco", "Regina", "Forza",
+		"Colpo", "Arte", "Occhio", "Rana", "Anima", "Lupo", "Catena", "Giara", "Maledizione", "Ritorno",
+		"Teschio", "Ascia", "Lucertola", "Antico", "Cacciatore", "Libro", "Scudo", "Ragazza", "Rituale",
+		"Richiamo", "Tempesta", "Lama", "Angelo", "Scarabeo",
+		"Dragón", "Ficha", "Caballero", "Soldado", "Guerrero", "Fuerza", "Gran", "Espíritu", "Guardián",
+		"Insecto", "Espada", "Gusano", "Dama", "Estatua", "Reina", "Espejo", "Alma", "Hombre",
+		"Tortuga", "Escorpión", "Armadura", "Cañón", "Barrera", "Zombi", "Agujero", "Sable", "Duende",
+		"Espadachín", "Maldición", "Máscara", "Súper", "Ataque", "Cazador", "Guardia", "Fusión", "Explosión",
+		"Señor", "Fantasma", "Ángel", "Ogro", "Lobo", "Serpiente", "Hada", "Cadena", "Jarra", "Máquina",
+		"Trampa", "Escudo", "Destrucción", "Llamada", "Demonio", "Luchador", "Golpe", "Hoja", "Perro", "Jinete", "Payaso",
+		"Escarabajo"));
 
 	private static boolean seriesCandidate(String word) {
 		return word.length() >= 4 && Character.isUpperCase(word.charAt(0)) && !NOT_SERIES.contains(word);
@@ -764,10 +793,11 @@ final class TagForce3Decks {
 		return result;
 	}
 
-	/** Search text: lower case without accents, for "ä" = "a" matching on both sides. */
+	/** Search text: lower case without accents, for "ä" = "a", "é" = "e", "ñ" = "n" and "œ" = "oe" on both sides. */
 	static String fold(String text) {
 		String lower = text == null ? "" : text.toLowerCase(Locale.ROOT);
-		return java.text.Normalizer.normalize(lower, java.text.Normalizer.Form.NFD).replaceAll("\\p{M}+", "").replace('ß', 's');
+		return java.text.Normalizer.normalize(lower, java.text.Normalizer.Form.NFD).replaceAll("\\p{M}+", "").replace('ß', 's')
+			.replace("œ", "oe").replace("æ", "ae");
 	}
 
 	// --- Archive helpers ---

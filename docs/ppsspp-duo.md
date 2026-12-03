@@ -194,7 +194,12 @@ public final class MyMod extends DuoMod {
   `duel/basic_be.ehp` (see `TagForceMod`). The turn number isn't found yet, and only the DP and
   MP1 phase values were seen.
 - **Duell** (Yu-Gi-Oh! GX Tag Force 3, ULES01183 v1.02): follows the game's visible card info
-  panel. German names and descriptions and 512×512 card art come from the mounted disc.
+  panel. Names, descriptions and terms in the game's language (English, German, French, Italian or
+  Spanish: `duelsys/cardinfo_<eng|ger|fra|ita|spa>.ehp`, 3,553 cards each) and 512×512 card art
+  (`card/cardj_a.cip`, shared by all languages) come from the mounted disc. The game's language is the
+  save work area's +0xFE04 bits 0-2 (1 eng … 5 spa; BOOT.BIN builds every language file name from it),
+  read from the profile watch; a manual choice overrides it (0.4.0). Only that language's archive is
+  kept; a refused archive falls back to English.
   The mod registers two read-only watch ranges relative to the loaded `modduel_draw`
   module. One watch frame supplies card ID, player LP, turn side and phase. Boot and state
   loads advance the watch epoch so a stale result can be discarded. Other disc revisions

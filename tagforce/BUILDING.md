@@ -18,8 +18,8 @@ Only `arm64-v8a` is built (`DuoOptimized` variant, no debugging).
 git clone https://github.com/shen61x/PPSSPP-Duo-TagForce.git
 cd PPSSPP-Duo-TagForce
 # Check that a tag holds the released source: the result must equal "source tree" in its release notes.
-python3 tagforce/tools/check-publication.py . --source-tree tagforce-v0.3.1    # 434a5ce83c2ba6cded322845b1f23c2041b150b9
-git checkout tagforce-v0.3.1            # or the tag of the release you want to rebuild
+python3 tagforce/tools/check-publication.py . --source-tree tagforce-v0.4.0    # 38f7db7390fa2d5aac6a627450dcfa0cf4795a38
+git checkout tagforce-v0.4.0            # or the tag of the release you want to rebuild
 git submodule update --init --recursive --depth 1 -- \
     assets/debugger ext/OpenXR-SDK ext/SPIRV-Cross ext/aemu_postoffice ext/armips ext/cpu_features \
     ext/discord-rpc ext/freetype ext/glslang ext/libadrenotools ext/libchdr ext/lua ext/miniupnp \
@@ -48,11 +48,15 @@ bt="$ANDROID_HOME/build-tools/37.0.0"
 "$bt/apksigner" verify --print-certs TagForce-Duo-custom-arm64.apk
 ```
 
-An APK signed with your own key cannot update an installed official release (Android refuses a different certificate). Export your Tag Force 3 saves, uninstall, then install your build.
+An APK signed with your own key cannot update an installed official release (Android refuses a different certificate). Export your Tag Force 3 saves, uninstall, then install your build. The built-in updater (0.5.0 and later) of such a build never installs official releases either: it requires the same signing certificate as the installed app and reports "not signed with the same key".
 
 ## Maintainer build
 
 The maintainer builds releases with `tagforce/tools/build-fedora.sh --auto`, which reconstructs this exact source from the released patches, checks patch checksums, pinned submodules, the NDK used by CMake, manifest, permissions, ABI, JNI symbols, version, signing certificate (same as all previous releases) and that the APK contains no game data, then copies `TagForce-Duo-<version>-arm64.apk` to `~/Downloads`. The script expects the development layout of the TagForce-Duo project (`patches/`, `.local/`); see `RELEASING.md`.
+
+## Updater test builds (maintainer only, never published)
+
+To test the whole update flow on a device without publishing a release, `build-fedora.sh --updater-test VERSION CODE …` builds a separate package `org.tagforceduo.android.updatetest` ("PPSSPP-Duo Updatertest", own storage, same key) that also contains `android/duo/updatetest/src/…/TagForce3UpdateTestFeed`. That class answers the updater's GitHub addresses from a local folder made by `tagforce/tools/tf3_updatetest.py`; every check stays the same. Gradle: `-PtagforceUpdaterTest=true -PtagforceTestVersionName=0.5.1 -PtagforceTestVersionCode=16`. Release builds never set these properties, and `build-fedora.sh` refuses a release APK that contains the test feed.
 
 ## Tests
 

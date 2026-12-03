@@ -222,6 +222,23 @@ class FedoraBuildTest(unittest.TestCase):
         self.assertEqual(result.returncode, 2)
         self.assertIn("tagforce-duo.p12", result.stderr)
 
+    def test_updater_test_arguments(self):
+        block = SCRIPT.split("# BEGIN release\n", 1)[1].split("# END release", 1)[0]
+        for version, code, ok in (("0.5.1", "16", True), ("0.5.0", "15", True), ("0.5", "16", False), ("0.5.1-test", "16", False),
+                                  ("0.5.1", "0", False), ("0.5.1", "x", False), ("", "", False), ("0.5.1", "-1", False)):
+            result = subprocess.run(("bash", "-c", block + '\nupdater_test_valid "$1" "$2"', "test", version, code),
+                                    capture_output=True, text=True)
+            self.assertEqual(result.returncode == 0, ok, (version, code, result.stderr))
+        project = self.path / "project"
+        (project / "tools").mkdir(parents=True)
+        (project / "tools/build-fedora.sh").write_text(SCRIPT)
+        env = {"PATH": "/usr/bin:/bin", "HOME": str(self.path)}
+        for args, message in ((("--updater-test", "0.5", "16", "--auto"), "Version wie 0.5.1"),
+                              (("--updater-test", "0.5.1", "16", "--prepare"), "Aufruf")):
+            result = subprocess.run(("bash", str(project / "tools/build-fedora.sh"), *args), capture_output=True, text=True, env=env)
+            self.assertEqual(result.returncode, 2, result.stdout)
+            self.assertIn(message, result.stderr)
+
     def cleanup_project(self):
         """An artificial project and build folder: current and older sources, APKs, reports, caches."""
         project = self.path / "project"
@@ -331,13 +348,17 @@ class FedoraBuildTest(unittest.TestCase):
         report = repo / "report"
         metadata = repo / "metadata.json"
         metadata.write_text("{}\n")
-        (repo / "report.manifest.txt").write_text("A: android:allowBackup=(type 0x12)0x0\n")
+        manifest = repo / "report.manifest.txt"
+        manifest.write_text("A: android:allowBackup=(type 0x12)0x0\n"
+                            "E: receiver\n A: android:name=\"org.ppsspp.ppsspp.duo.games.tagforce.TagForce3UpdateReceiver\"\n")
         (repo / "report.nm.txt").write_text("\n".join(
             "Java_org_ppsspp_ppsspp_duo_DuoNative_" + name for name in (
                 "nativeSetModuleWatches", "nativeGetWatchFrame", "nativeIsWatchEpochCurrent",
                 "nativeIsDiscGenerationCurrent")))
         permissions = repo / "report.permissions.txt"
-        permissions.write_text("")
+        updater = ("uses-permission: name='android.permission.INTERNET'\n"
+                   "uses-permission: name='android.permission.REQUEST_INSTALL_PACKAGES'\n")
+        permissions.write_text(updater)
         apk = repo / "synthetic.apk"
         with ZipFile(apk, "w") as archive:
             archive.write(metadata, "assets/tagforce-duo-build.json")
@@ -348,9 +369,9 @@ class FedoraBuildTest(unittest.TestCase):
                   "application-label:'PPSSPP-Duo'\n")
         badging = repo / "report.badging.txt"
 
-        def check(min_sdk, passed, diagnostic=""):
-            badging.write_text(prefix + min_sdk + "\n")
-            result = subprocess.run((sys.executable, "-c", code, apk, report, metadata, patch),
+        def check(min_sdk, passed, diagnostic="", mode="false", head=None):
+            badging.write_text((head or prefix) + min_sdk + "\n")
+            result = subprocess.run((sys.executable, "-c", code, apk, report, metadata, patch, mode),
                                     capture_output=True, text=True)
             self.assertEqual(result.returncode == 0, passed, result.stderr)
             self.assertIn(diagnostic, result.stderr)
@@ -358,9 +379,30 @@ class FedoraBuildTest(unittest.TestCase):
         check("sdkVersion:'26'", True)
         check("minSdkVersion:'26'", True)
         check("minSdkVersion:'25'", False, "minSdkVersion")
+        # The updater's two permissions are required, every other network or storage permission stays refused.
         permissions.write_text("uses-permission: name='android.permission.INTERNET'\n")
-        check("minSdkVersion:'26'", False, "INTERNET")
-        permissions.write_text("")
+        check("minSdkVersion:'26'", False, "REQUEST_INSTALL_PACKAGES")
+        permissions.write_text(updater + "uses-permission: name='android.permission.ACCESS_NETWORK_STATE'\n")
+        check("minSdkVersion:'26'", False, "ACCESS_NETWORK_STATE")
+        permissions.write_text(updater)
+        manifest.write_text("A: android:allowBackup=(type 0x12)0x0\n")
+        check("minSdkVersion:'26'", False, "Empfänger des Updaters")
+        manifest.write_text("A: android:allowBackup=(type 0x12)0x0\nE: receiver\n A: android:name=\"x.TagForce3UpdateReceiver\"\n")
+        # Updater test builds: own package and label, and they must carry the test feed; release APKs must not.
+        test_head = ("package: name='org.tagforceduo.android.updatetest' versionName='" + patch + "'\n"
+                     "application-label:'PPSSPP-Duo Updatertest'\n")
+        check("minSdkVersion:'26'", False, "Testquelle", mode="true", head=test_head)
+        check("minSdkVersion:'26'", False, "org.tagforceduo.android.updatetest", mode="true")
+        with ZipFile(apk, "a") as archive:
+            archive.writestr("classes2.dex", b"dex\x00TagForce-Duo-Updatertest-Feed: local release folder ")
+        check("minSdkVersion:'26'", True, mode="true", head=test_head)
+        check("minSdkVersion:'26'", False, "Testquelle")
+        with ZipFile(apk, "w") as archive:
+            archive.write(metadata, "assets/tagforce-duo-build.json")
+            for name in ("libppsspp_jni.so", "libc++_shared.so"):
+                archive.writestr("lib/arm64-v8a/" + name, "")
+            archive.writestr("classes.dex", b"dex\x00org.ppsspp.ppsspp.duo.games.tagforce.TagForce3UpdateTestFeed")
+        check("minSdkVersion:'26'", True)
         with ZipFile(apk, "a") as archive:
             archive.writestr("assets/karten-en.tsv", "")
         check("minSdkVersion:'26'", False, "Lokale Spieldaten")

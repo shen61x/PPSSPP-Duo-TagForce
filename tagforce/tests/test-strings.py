@@ -81,6 +81,24 @@ class StringsTest(unittest.TestCase):
                     and len(body) > 12 and '%' not in body]
             self.assertLessEqual(len(same), 3, f'{folder}: unübersetzt {same}')
 
+    def test_updater_texts_in_five_languages(self):
+        english = tf3_strings.entries(RES / 'values/tagforce3.xml')
+        keys = [key for key in english if key.startswith('update')]
+        self.assertGreaterEqual(len(keys), 40)
+        for folder in tf3_strings.FILES.values():
+            current = tf3_strings.entries(RES / folder / 'tagforce3.xml')
+            for key in keys:
+                self.assertIn(key, current, f'{folder}: {key}')
+                self.assertEqual(sorted(tf3_strings.FORMAT.findall(current[key][2])),
+                                 sorted(tf3_strings.FORMAT.findall(english[key][2])), f'{folder}: {key}')
+
+    def test_button_too_long(self):
+        self.edit('values-it', '<string name="tagforce_update_download">Scarica</string>',
+                  '<string name="tagforce_update_download">Scarica l\\\'aggiornamento adesso</string>')
+        ok, out = self.check()
+        self.assertFalse(ok)
+        self.assertIn('update_download zu lang', out)
+
 
 if __name__ == '__main__':
     unittest.main(verbosity=1)

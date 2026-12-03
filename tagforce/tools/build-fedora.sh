@@ -21,6 +21,7 @@ usage() {
     printf '        %s --auto [KEYSPEICHER.p12] [ALIAS]\n' "${0##*/}"
     printf '        %s --prepare [LOKALER_UPSTREAM_KLON]\n' "${0##*/}"
     printf '        %s --cleanup VERSION SICHERUNGSORDNER [--preview]\n' "${0##*/}"
+    printf '        %s --updater-test VERSION CODE (ANDROID_SDK KEYSPEICHER.p12 [ALIAS] | --auto [KEYSPEICHER.p12] [ALIAS])\n' "${0##*/}"
     printf 'Build benötigt Fedora x86-64, Android-SDK 37 und JAVA_HOME mit Temurin %s.\n' "$jdk"
     printf -- '--auto: SDK aus ANDROID_HOME, ANDROID_SDK_ROOT oder ~/Android/Sdk, JDK aus JAVA_HOME oder /usr/lib/jvm,\n'
     printf '        ~/.jdks, /opt; Schlüssel aus dem Argument, TAGFORCE_KEYSTORE oder .local/signing/tagforce-duo.p12.\n'
@@ -32,6 +33,10 @@ usage() {
     printf '        ältere Quellbäume und Build-Berichte, temporäre APKs und ältere TagForce-Duo-APKs in .local/fedora-build,\n'
     printf '        TAGFORCE_DOWNLOADS und apk/. Bleiben: diese APK, der aktuelle Quellbaum, Gradle-Cache, SDK, NDK, JDK,\n'
     printf '        Schlüssel, Patches, Rückfallstände, Testbelege, ISO und Spielstände. --preview zeigt nur die Liste.\n'
+    printf -- '--updater-test: nur für den Updater-Test auf dem Gerät, nie veröffentlichen. Eigenes Paket\n'
+    printf '        org.tagforceduo.android.updatetest („PPSSPP-Duo Updatertest“), Version VERSION mit versionCode CODE,\n'
+    printf '        lokale Release-Quelle (TagForce3UpdateTestFeed), gleicher Schlüssel. Ergebnis\n'
+    printf '        TagForce-Duo-VERSION-updatertest-arm64.apk; Release-APKs enthalten die Testquelle nie.\n'
 }
 
 # BEGIN release
@@ -86,6 +91,12 @@ certificate_digest() {
     digests=$(sed -nE 's/^(Signer #[0-9]+|V[0-9.]+ Signer:) certificate SHA-256 digest: ([0-9a-f]{64})$/\2/p' | sort -u)
     [[ -n $digests && $digests != *$'\n'* ]] || return 1
     printf '%s\n' "$digests"
+}
+
+# Updater test build: VERSION like 0.5.1 and a positive versionCode.
+updater_test_valid() {
+    [[ ${1:-} =~ ^[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,4}$ && ${2:-} =~ ^[1-9][0-9]{0,8}$ ]] ||
+        { printf 'Updater-Test: Version wie 0.5.1 und versionCode als positive Zahl angeben.\n' >&2; return 1; }
 }
 
 # Copies the checked APK under its version name; an existing copy is replaced only as a whole.
@@ -195,6 +206,19 @@ if [[ ${1:-} == --cleanup ]]; then
     exit 0
 fi
 prepare=false
+updater_test=false
+test_version=
+test_code=
+if [[ ${1:-} == --updater-test ]]; then
+    updater_test_valid "${2:-}" "${3:-}" || exit 2
+    updater_test=true
+    test_version=$2
+    test_code=$3
+    shift 3
+    [[ ${1:-} != --prepare && ${1:-} != --cleanup ]] || { usage >&2; exit 2; }
+    printf 'Updater-Test-Build %s (versionCode %s), Paket org.tagforceduo.android.updatetest – nicht veröffentlichen.\n' \
+        "$test_version" "$test_code"
+fi
 if [[ ${1:-} == --auto && $# -le 3 ]]; then
     shift
     if [[ -n ${TAGFORCE_PATCHES_FROM:-} ]]; then
@@ -364,6 +388,11 @@ if ! submodule_status=$(git -C "$source_dir" submodule status --recursive -- "${
 fi
 
 report="$state/apk/build-$patch_hash"
+gradle_test=()
+if "$updater_test"; then
+    report="$state/apk/build-$patch_hash-updatertest-$test_version"
+    gradle_test=(-PtagforceUpdaterTest=true "-PtagforceTestVersionName=$test_version" "-PtagforceTestVersionCode=$test_code")
+fi
 metadata="$state/metadata-$patch_hash"
 mkdir -p -- "$metadata"
 native_sha=$(sha256sum -- "$native_patch")
@@ -397,7 +426,7 @@ export CMAKE_BUILD_PARALLEL_LEVEL="${TAGFORCE_BUILD_JOBS:-2}"
 ./gradlew --no-daemon --max-workers "$CMAKE_BUILD_PARALLEL_LEVEL" --gradle-user-home "$state/gradle" \
     "-Dorg.gradle.jvmargs=-Xmx2g -Dfile.encoding=UTF-8 \"-Duser.home=$state/android\" \"-Djava.util.prefs.userRoot=$state/java-prefs\" \"-Djava.io.tmpdir=$state/tmp\"" \
     -Pandroid.builder.sdkDownload=false -Porg.gradle.java.installations.auto-download=false \
-    "-PtagforceSourceId=${patch_hash:0:12}" "-PtagforceMetadataDir=$metadata" \
+    "-PtagforceSourceId=${patch_hash:0:12}" "-PtagforceMetadataDir=$metadata" "${gradle_test[@]}" \
     :android:assembleDuoOptimized 2>&1 | tee "$report.gradle.log"
 
 unsigned="android/build/outputs/apk/duo/optimized/android-duo-optimized-unsigned.apk"
@@ -412,6 +441,7 @@ done < <(find android/.cxx -name CMakeCache.txt -path '*/arm64-v8a/*' -print0)
 aligned="$state/tmp/TagForce-Duo-${patch_hash:0:12}-aligned.apk"
 signed="$state/tmp/TagForce-Duo-${patch_hash:0:12}-signed.apk"
 output="$state/apk/TagForce-Duo-${patch_hash:0:12}-arm64.apk"
+"$updater_test" && output="$state/apk/TagForce-Duo-$test_version-updatertest-arm64.apk"
 "$build_tools/zipalign" -P 16 -f 4 "$unsigned" "$aligned"
 "$build_tools/apksigner" sign --ks "$keystore" --ks-type PKCS12 --ks-key-alias "$alias" --out "$signed" "$aligned"
 "$build_tools/apksigner" verify --verbose --print-certs "$signed" > "$report.signature.txt"
@@ -423,7 +453,7 @@ unzip -p "$signed" lib/arm64-v8a/libppsspp_jni.so > "$state/tmp/libppsspp_jni.so
 "$ndk_bin/llvm-nm" --dynamic --defined-only "$state/tmp/libppsspp_jni.so" > "$report.nm.txt"
 "$ndk_bin/llvm-readelf" --string-dump=.comment "$state/tmp/libppsspp_jni.so" > "$report.elf-comment.txt" 2>&1 ||
     printf 'ELF-Kommentar nach Strip nicht verfügbar.\n' >> "$report.elf-comment.txt"
-python3 - "$signed" "$report" "$metadata/tagforce-duo-build.json" "${patch_hash:0:12}" <<'CHECK_APK'
+python3 - "$signed" "$report" "$metadata/tagforce-duo-build.json" "${patch_hash:0:12}" "$updater_test" <<'CHECK_APK'
 from pathlib import Path, PurePosixPath
 import re
 from sys import argv
@@ -431,18 +461,26 @@ from zipfile import ZipFile
 
 apk, report, metadata = map(Path, argv[1:4])
 patch_id = argv[4]
+# Updater test builds (--updater-test): own package and label, and the local release feed; release builds never.
+updater_test = len(argv) > 5 and argv[5] == "true"
+package_name = "org.tagforceduo.android" + (".updatetest" if updater_test else "")
+label = "PPSSPP-Duo Updatertest" if updater_test else "PPSSPP-Duo"
 
 def read(suffix):
     return Path(str(report) + "." + suffix).read_text()
 
 badging = read("badging.txt")
-for fragment in ("package: name='org.tagforceduo.android'", "application-label:'PPSSPP-Duo'", patch_id):
+for fragment in (f"package: name='{package_name}'", f"application-label:'{label}'", patch_id):
     if fragment not in badging:
         raise SystemExit(f"Unerwartetes APK-Attribut: {fragment}")
 if not re.search(r"(?m)^(?:sdkVersion|minSdkVersion):'26'\s*$", badging):
     raise SystemExit("Unerwartetes minSdkVersion-Attribut; erwartet ist API 26")
 permissions = read("permissions.txt")
-for permission in ("INTERNET", "ACCESS_LOCAL_NETWORK", "ACCESS_NETWORK_STATE", "WRITE_EXTERNAL_STORAGE",
+# The updater (0.5.0) needs exactly these two: HTTPS to the project's GitHub releases and Android's installer.
+for permission in ("INTERNET", "REQUEST_INSTALL_PACKAGES"):
+    if f"android.permission.{permission}'" not in permissions and f'android.permission.{permission}"' not in permissions:
+        raise SystemExit(f"APK-Berechtigung des Updaters fehlt: {permission}")
+for permission in ("ACCESS_LOCAL_NETWORK", "ACCESS_NETWORK_STATE", "WRITE_EXTERNAL_STORAGE",
                    "READ_EXTERNAL_STORAGE", "CAMERA", "RECORD_AUDIO", "ACCESS_COARSE_LOCATION",
                    "ACCESS_FINE_LOCATION", "TRANSMIT_IR"):
     if f"android.permission.{permission}'" in permissions or f'android.permission.{permission}"' in permissions:
@@ -454,6 +492,8 @@ if ("AchievementsHostOverrideReceiver" in manifest
     or not re.search(r"android:allowBackup[^\n]*=(?:false|\(type 0x12\)0x0+)(?:\s|$)", manifest)
     or re.search(r"android:debuggable[^\n]*=(?:true|\(type 0x12\)0x[0-9a-f]*[1-9a-f][0-9a-f]*)", manifest)):
     raise SystemExit("Unerwartete Backup-, Debug- oder Receiver-Einstellung")
+if "TagForce3UpdateReceiver" not in manifest:
+    raise SystemExit("Empfänger des Updaters fehlt im Manifest")
 symbols = read("nm.txt")
 for method in ("nativeSetModuleWatches", "nativeGetWatchFrame", "nativeIsWatchEpochCurrent", "nativeIsDiscGenerationCurrent"):
     if f"Java_org_ppsspp_ppsspp_duo_DuoNative_{method}" not in symbols:
@@ -466,6 +506,9 @@ with ZipFile(apk) as package:
     required = {"lib/arm64-v8a/libppsspp_jni.so", "lib/arm64-v8a/libc++_shared.so"}
     if required.difference(entries) or package.read("assets/tagforce-duo-build.json") != metadata.read_bytes():
         raise SystemExit("Die APK enthält nicht alle erforderlichen Bibliotheken oder die korrekten Build-Daten")
+    dex = b"".join(package.read(entry) for entry in entries if re.fullmatch(r"classes\d*\.dex", entry))
+    if (b"TagForce-Duo-Updatertest-Feed" in dex) != updater_test:
+        raise SystemExit("Testquelle des Updaters: in Release-APKs verboten, in Updater-Test-APKs erforderlich")
     for entry in entries:
         path = PurePosixPath(entry.lower())
         if (path.suffix in {".iso", ".cso", ".chd", ".ram", ".ppst", ".cip", ".ehp", ".prx"}
@@ -492,10 +535,21 @@ else
 fi
 version_name=$(sed -n 's/^val duoVersionName = "\(.*\)"$/\1/p' android/build.gradle.kts)
 version_code=$(sed -n 's/^val duoVersionCode = \([0-9]*\)$/\1/p' android/build.gradle.kts)
+package_name=org.tagforceduo.android
+if "$updater_test"; then
+    version_name=$test_version
+    version_code=$test_code
+    package_name=org.tagforceduo.android.updatetest
+fi
 grep -q "versionCode='$version_code' versionName='$version_name (" "$report.badging.txt" ||
     { printf 'Versionsangaben der APK passen nicht zu %s / %s.\n' "$version_name" "$version_code" >&2; exit 1; }
-printf 'Paket org.tagforceduo.android, Version %s (%s), arm64-v8a, Zertifikat %s\n' "$version_name" "$version_code" "$certificate"
+printf 'Paket %s, Version %s (%s), arm64-v8a, Zertifikat %s\n' "$package_name" "$version_name" "$version_code" "$certificate"
 cp -- "$signed" "$output"
 cp -- "$metadata/tagforce-duo-build.json" "$report.json"
 sha256sum -- "$output" | tee "$report.sha256.txt"
-copy_release "$output" "$version_name" "${TAGFORCE_DOWNLOADS-$HOME/Downloads}"
+if "$updater_test"; then
+    copy_release "$output" "$version_name-updatertest" "${TAGFORCE_DOWNLOADS-$HOME/Downloads}"
+    printf 'Nur für den Updater-Test: nicht veröffentlichen. Weiter mit tools/tf3_updatetest.py (TEST.md).\n'
+else
+    copy_release "$output" "$version_name" "${TAGFORCE_DOWNLOADS-$HOME/Downloads}"
+fi

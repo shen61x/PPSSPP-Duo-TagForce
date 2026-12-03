@@ -49,8 +49,9 @@ def main():
     package, _, activity = player['app'].partition('/')
     gradle = (ROOT / 'emulator/android/build.gradle.kts').read_text(encoding='utf-8')
     duo = gradle[gradle.index('create("duo") {', gradle.index('productFlavors')):]
-    check(re.search(r'applicationId = "([^"]+)"', duo).group(1) == package == 'org.tagforceduo.android',
-          'Paket-ID der Duo-APK')
+    # Release package (updater test builds use their own package, never started by Cocoon).
+    check(re.search(r'applicationId = (?:if \(tagforceUpdaterTest\) "[^"]+" else )?"([^"]+)"', duo).group(1) == package
+          == 'org.tagforceduo.android', 'Paket-ID der Duo-APK')
     if activity.startswith('.'):
         activity = package + activity
     check(activity == 'org.ppsspp.ppsspp.PpssppActivity', 'Activity-Klasse')

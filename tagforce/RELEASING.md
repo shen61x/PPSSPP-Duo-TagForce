@@ -7,6 +7,18 @@ local development repository ──patches──► build environment (APK, sign
           └── tools/github-sync.sh ──► local repository (public history) ──push──► github.com
 ```
 
+## Files the built-in updater needs (0.5.0 and later)
+
+The updater in the app (Settings → System) reads `https://api.github.com/repos/shen61x/PPSSPP-Duo-TagForce/releases/latest`. It only sees a release when **all** of these hold, so keep them for every release:
+
+- Published, **not a draft and not a pre-release** (GitHub's "latest" is the newest such release).
+- Tag `tagforce-vX.Y.Z`, numbers only (no `-rc1` or other suffix); the version must be higher than every earlier release.
+- Assets uploaded completely, named exactly `TagForce-Duo-X.Y.Z-arm64.apk` and `TagForce-Duo-X.Y.Z-arm64.apk.sha256` (one line, `sha256sum` format), downloaded through `https://github.com/shen61x/PPSSPP-Duo-TagForce/releases/download/tagforce-vX.Y.Z/…`.
+- The APK: package `org.tagforceduo.android`, the same signing certificate as always (`e830639c…`), versionName `X.Y.Z (…)` equal to the tag, a higher versionCode, minSdk 26, arm64-v8a.
+- The release text (English) is shown in the app as the change log; plain Markdown (headings, lists, tables) reads best.
+
+The updater refuses anything else and never installs without the player's confirmation in Android's own dialog. Test versions for the updater (`build-fedora.sh --updater-test`, package `…updatetest`) are never uploaded, not even as pre-releases.
+
 ## 1. Develop and build
 
 1. In the local development repository: develop, run all tests, export both patches, write `patches/SHA256SUMS.txt`, keep a compact rollback.

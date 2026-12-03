@@ -2,9 +2,31 @@
 
 All versions are based on PPSSPP-Duo `duo-v0.13.0` (`341cf6d6`). "Device" means tested by the maintainer on the AYN Thor; "lab" means tested with the libretro core and copies of a test save.
 
+## 0.5.0 – device
+
+**Tested**
+- Device (AYN Thor): update 0.4.0 → 0.5.0 with saves and settings kept; check against GitHub and downgrade protection; separate test app with a local update source: update 0.5.0 → 0.5.1 found, download cancelled and repeated, APK verification, Android's install permission, emulator closed before the installation, 0.5.1 installed and restarted, downloaded APK and `update.properties` removed afterwards; existing design unchanged. Not yet checked on the device: the automatic check after 24 hours.
+- Automated and lab: see the release notes.
+
+**Added**
+- **Built-in APK updater** under Settings → System, in the existing design: installed and newest available version, Check, Changes (the release notes), Download with progress in percent, Cancel, Install, Not now. Only the buttons that fit the current state are shown; Install appears only after a completely verified download.
+- Source: only this repository's GitHub releases (`releases/latest`, stable releases with tag `tagforce-vX.Y.Z`, assets `TagForce-Duo-X.Y.Z-arm64.apk` and `.sha256`), over HTTPS, without a GitHub account or token, no other servers.
+- Before an installation is offered: HTTPS and GitHub hosts only (redirects checked one by one), SHA-256 against the checksum file and GitHub's asset digest, exact size, package name, **the same signing certificate as the installed app**, higher versionCode, the release's version, Android version (minSdk) and arm64. Android's own installer asks for confirmation; no root, no silent installation.
+- Not during a duel or while the game saves; a reminder to save first, then the emulator closes cleanly before Android's dialog. Saves, settings, decks and favourites stay (same package, same key, unchanged save format).
+- **Check for updates automatically** (off by default, kept across restarts): at most once a day at start, never during a duel, no download or installation; a found update shows quietly after the version in the main menu, "Not now" hides that version.
+- All new texts in English, German, French, Italian and Spanish.
+
+**Security and resources**
+- Permissions: `INTERNET` and `REQUEST_INSTALL_PACKAGES` only (other network, storage, camera, location permissions stay removed); PPSSPP's own version check stays off. Nothing is sent but the requests themselves.
+- Downloads run in the background at low priority, streamed to the app's own storage (never held in memory), after a free-space check; partial, cancelled or rejected downloads are deleted at once, an installed update file at the next start.
+- Without internet everything else works as before.
+
+**Changed**
+- Version 0.5.0, versionCode 15.
+
 ## 0.4.0 – device
 
-Device test on the AYN Thor: all five languages, Auto mode and the kept language choice. Also first release of the deck functions of the 0.3.2 test version (below).
+Device test on the AYN Thor: all five languages, Auto mode and the kept language choice. Includes everything of 0.3.2.
 
 **Tested**
 - Device: all five languages, Auto mode, language choice kept after a restart.
@@ -23,7 +45,7 @@ Device test on the AYN Thor: all five languages, Auto mode and the kept language
 **Changed**
 - Deck search ignores accents in all languages (é = e, ñ = n, œ = oe); the "Series" grouping knows the generic first words of French, Italian and Spanish card names. German and English groups are unchanged.
 
-## 0.3.2 – not released on its own (lab-tested; included in 0.4.0)
+## 0.3.2 – released (lab-tested)
 
 **Added**
 - Deck recipes: **Use deck** takes a recipe over as the current deck (main, extra and side deck, Destiny cards) after a confirmation on the lower screen showing name, deck sizes, owned and missing copies, ban list state and the backup slot.

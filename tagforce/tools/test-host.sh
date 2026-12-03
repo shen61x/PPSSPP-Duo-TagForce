@@ -18,6 +18,28 @@ if [[ $# -ge 1 ]]; then java="$1/bin/java"; javac="$1/bin/javac"; fi
 "$java" -Xmx128m "-Djava.io.tmpdir=$work/tmp" -cp "$work/classes" org.ppsspp.ppsspp.savedata.TagForceSaveArchiveTest "${@:2:1}"
 # Deck database: real recipes with the ISO files folder, the current deck from test RAM dumps.
 "$java" -Xmx256m "-Djava.io.tmpdir=$work/tmp" -cp "$work/classes" org.ppsspp.ppsspp.duo.games.tagforce.TagForce3DeckTest "${@:3}"
+# APK updater (0.5.0): rules and downloads without Android; GitHub's real 0.4.0 answer as fixture, and the
+# released APK when apk/TagForce-Duo-0.4.0-arm64.apk exists (lab: TagForce3UpdateTest --live FOLDER).
+"$javac" --release 17 -Xlint:all -d "$work/classes" "$source_path/TagForce3Update.java" "$source_path/TagForce3Download.java" \
+    "$project/tests/TagForce3UpdateTest.java"
+update_args=("$project/tests")
+[[ -r $project/apk/TagForce-Duo-0.4.0-arm64.apk ]] && update_args+=(--apk "$project/apk/TagForce-Duo-0.4.0-arm64.apk")
+"$java" -Xmx128m "-Djava.io.tmpdir=$work/tmp" -cp "$work/classes" org.ppsspp.ppsspp.duo.games.tagforce.TagForce3UpdateTest "${update_args[@]}"
+# Updater wiring: the status says when a PSP utility dialog runs, the release manifest keeps only the updater's
+# network permission, the test feed exists only in the test source folder.
+# Updater test builds: the local release folder of tools/tf3_updatetest.py passes the same Java rules as GitHub's answer.
+PYTHONPYCACHEPREFIX="$work/pycache" python3 "$project/tests/test-updatetest.py" 2>&1 | tail -1
+rm -rf -- "$work/updatetest"
+mkdir -p -- "$work/updatetest"
+python3 -c 'import sys, zipfile; z = zipfile.ZipFile(sys.argv[1], "w"); z.writestr("lib/arm64-v8a/libppsspp_jni.so", b"x" * 4096); z.close()' \
+    "$work/updatetest/test.apk"
+python3 "$project/tools/tf3_updatetest.py" write "$work/updatetest/test.apk" 0.5.1 "$work/updatetest/feed" > /dev/null
+"$java" -cp "$work/classes" org.ppsspp.ppsspp.duo.games.tagforce.TagForce3UpdateTest "$project/tests" --feed "$work/updatetest/feed" | tail -1
+grep -q 's.utilityDialog = __UtilityDialogActive();' "$project/emulator/android/jni/DuoBridge.cpp"
+grep -q 'REQUEST_INSTALL_PACKAGES' "$project/emulator/android/duo/AndroidManifest.xml"
+grep -q 'TagForce3UpdateReceiver' "$project/emulator/android/duo/AndroidManifest.xml"
+! grep -rq 'TagForce-Duo-Updatertest-Feed' "$project/emulator/android/src" "$project/emulator/android/duo/src"
+grep -q 'TagForce-Duo-Updatertest-Feed' "$project/emulator/android/duo/updatetest/src/org/ppsspp/ppsspp/duo/games/tagforce/TagForce3UpdateTestFeed.java"
 traces=()
 for trace in "$project"/.local/probe/claude-qol/trace-{ei_end,e_before_zero,duelstart,bft}.csv; do
     [[ -r $trace ]] && traces+=("$trace")
@@ -43,7 +65,7 @@ g++ -std=c++17 -Wall -Wextra -I "$project/emulator" "$project/tests/DuoCropTest.
 g++ -std=c++17 -Wall -Wextra -I "$project/emulator" "$project/tests/DuoPatchTest.cpp" -o "$work/duopatch"
 "$work/duopatch"
 PYTHONPYCACHEPREFIX="$work/pycache" python3 -m py_compile "$project/tools/tf3_disc.py" "$project/tools/tf3_ram.py" "$project/tools/runtime_probe.py" "$project/tools/tf3_trace.py" "$project/tools/tf3_crop_replay.py" "$project/tools/duo_field_preview.py"
-PYTHONPYCACHEPREFIX="$work/pycache" python3 -m py_compile "$project/tools/tf3_wide.py" "$project/tools/tf3_ge.py" "$project/tools/tf3_gelist.py" "$project/tools/tf3_strings.py"
+PYTHONPYCACHEPREFIX="$work/pycache" python3 -m py_compile "$project/tools/tf3_wide.py" "$project/tools/tf3_ge.py" "$project/tools/tf3_gelist.py" "$project/tools/tf3_strings.py" "$project/tools/tf3_updatetest.py"
 # 16:9 table: every site matches rel_duel_draw.prx and TagForce3Profile holds exactly the tool's table.
 draw="$project/.local/disc/rel_duel_draw.prx"
 if [[ -r $draw ]]; then

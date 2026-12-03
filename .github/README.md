@@ -28,15 +28,16 @@ Deutsche Fassung: [README.de.md](README.de.md)
   </tr>
 </table>
 
-<sub>Screenshots of a 0.3.2 test build on the AYN Thor with the German interface (its deck functions are part of 0.4.0). The game graphics visible in them belong to their rights holders and are shown only to illustrate the software; they are not part of this repository's software or of the APK, which contain no game files.</sub>
+<sub>Screenshots of TagForce-Duo 0.3.2 on the AYN Thor with the German interface. The game graphics visible in them belong to their rights holders and are shown only to illustrate the software; they are not part of this repository's software or of the APK, which contain no game files.</sub>
 
 ## Status
 
 | Version | State |
 |---|---|
-| **0.4.0** | Current release, tested on the AYN Thor (five European languages, Auto mode, kept language choice). Includes the deck functions of 0.3.2 (lab-tested). |
-| 0.3.2 | Test version, not released on its own; its deck functions are part of 0.4.0. |
-| 0.3.1 | Previous release, tested on the AYN Thor. |
+| **0.5.0** | Current release, tested on the AYN Thor: built-in updater (update from 0.4.0, GitHub check, downgrade protection, full update between two test versions). |
+| 0.4.0 | Previous release, tested on the AYN Thor (five European languages, Auto mode, kept language choice). |
+| 0.3.2 | Release with deck takeover and missing cards (lab-tested). |
+| 0.3.1 | Tested on the AYN Thor; not published as a GitHub release. |
 
 Changes per version: [CHANGELOG](https://github.com/shen61x/PPSSPP-Duo-TagForce/blob/main/tagforce/CHANGELOG.md) · Plans: [ROADMAP](https://github.com/shen61x/PPSSPP-Duo-TagForce/blob/main/tagforce/ROADMAP.md)
 
@@ -58,7 +59,7 @@ You need your own disc image (ISO or CSO) of the game, dumped from a disc you ow
 
 ## Features
 
-All features below are implemented and were tested on the AYN Thor (with version 0.3.1, the languages with 0.4.0) unless marked otherwise. Game aids are **off by default**.
+All features below are implemented and were tested on the AYN Thor (with version 0.3.1, the languages with 0.4.0, the updater with 0.5.0) unless marked otherwise. Game aids are **off by default**.
 
 **Lower screen during a duel**
 - Life points of both sides, turn, phase and active side.
@@ -85,7 +86,10 @@ All features below are implemented and were tested on the AYN Thor (with version
 - Export and import of Tag Force 3 saves as ZIP files from the emulator's main menu.
 - Start from [Cocoon](#start-from-cocoon) and other frontends; "Exit" in the pause menu returns to the frontend.
 
-**Deck functions (new in 0.4.0, from the 0.3.2 test version; lab-tested)**
+**Updates (new in 0.5.0, tested on the AYN Thor)**
+- A built-in updater under Settings → System installs newer releases of this repository after checking them; see [Updates](#updates).
+
+**Deck functions (since 0.3.2; lab-tested)**
 - *Use deck*: makes a recipe your current deck after a confirmation (main, extra and side deck). The old deck is saved to a free recipe slot first and can be loaded back in the game. Only in the game's main menu or on the story field, never during a duel, in the deck editor, in the shop or while the game saves.
 - *Missing cards*: needed, owned and missing copies per card, a "Missing" tab, and adding exactly the missing copies of one card or of a whole deck.
 
@@ -122,6 +126,17 @@ The European disc holds five complete card archives. TagForce-Duo reads the one 
 
 Try the game aids and the deck functions with a copy of your save first, and export your saves before using them.
 
+## Updates
+
+From 0.5.0 on, Settings → System → **Updates** finds and installs new versions:
+
+- **Check** reads this repository's latest stable GitHub release (tag `tagforce-vX.Y.Z`). **Changes** shows its release notes, **Download** shows the progress in percent and can be cancelled, **Install** appears only after the download passed every check. **Not now** hides a version from the main menu.
+- Checks before an installation is offered: HTTPS from GitHub only, the SHA-256 checksum file and GitHub's digest, size, package name, **the same signing certificate as the installed app**, a higher version and versionCode, the release's version number, your Android version and arm64. Android's own installer then asks you; there is no silent installation and no root.
+- Not during a duel or while the game saves. Save in the game first: the emulator closes before Android's installation dialog, then start the app again. Saves, settings, decks and favourites stay.
+- **Check for updates automatically** is off by default. When on, the app checks at most once a day at start, never during a duel, and only shows a quiet notice after the version in the main menu; it never downloads or installs by itself.
+- No GitHub account or token, no other servers; only the update requests are sent. Without internet everything else works as before.
+- Permissions added in 0.5.0, used only by the updater: Internet and "Install unknown apps" (Android asks you once). PPSSPP's own version check stays off.
+
 ## Start from Cocoon
 
 Cocoon 3.12 and newer supports custom players. Create a player for the PlayStation Portable with the app `org.tagforceduo.android/org.ppsspp.ppsspp.PpssppActivity`, game passing `uri`, type `application/octet-stream`, or import the ready-made platform file [`tagforce/cocoon/psp-tagforce-duo.yaml`](https://github.com/shen61x/PPSSPP-Duo-TagForce/blob/main/tagforce/cocoon/psp-tagforce-duo.yaml). Then select that player for Tag Force 3 only. Step-by-step guide (German): [`tagforce/cocoon/ANLEITUNG.md`](https://github.com/shen61x/PPSSPP-Duo-TagForce/blob/main/tagforce/cocoon/ANLEITUNG.md). Other frontends can start the same activity with `ACTION_VIEW` and a `content://` URI.
@@ -140,6 +155,7 @@ The APK is built from this repository with the Android SDK 37, NDK 29.0.14206865
 - "Unlock all partners" is not available (no independent unlock condition found), and 22 of the 48 booster packs stay "sold out" until the matching story chapter (the shop's own code decides).
 - No automatic save backups; use export and import.
 - APKs built by GitHub Actions are unsigned test builds and cannot update an installed release.
+- Updater (0.5.0): after the installation, start the app again yourself. On Android 8.x the app may not be able to read an update's signature and then offers no installation; install the APK by hand. Versions before 0.5.0 have no updater.
 
 ## License
 

@@ -28,15 +28,16 @@ English version: [README.md](README.md)
   </tr>
 </table>
 
-<sub>Screenshots einer Testversion 0.3.2 auf dem AYN Thor mit deutscher Oberfläche (ihre Deckfunktionen sind Teil von 0.4.0). Die sichtbaren Spielgrafiken gehören ihren Rechteinhabern und dienen nur der Veranschaulichung der Software; sie sind weder Teil der Software dieses Repositorys noch der APK, die keine Spieldateien enthalten.</sub>
+<sub>Screenshots von TagForce-Duo 0.3.2 auf dem AYN Thor mit deutscher Oberfläche. Die sichtbaren Spielgrafiken gehören ihren Rechteinhabern und dienen nur der Veranschaulichung der Software; sie sind weder Teil der Software dieses Repositorys noch der APK, die keine Spieldateien enthalten.</sub>
 
 ## Stand
 
 | Version | Stand |
 |---|---|
-| **0.4.0** | Aktuelle Version, auf dem AYN Thor getestet (fünf europäische Sprachen, Automatik, gespeicherte Sprachwahl). Enthält die Deckfunktionen von 0.3.2 (im Labor geprüft). |
-| 0.3.2 | Testversion, nicht einzeln veröffentlicht; ihre Deckfunktionen sind Teil von 0.4.0. |
-| 0.3.1 | Vorige Version, auf dem AYN Thor getestet. |
+| **0.5.0** | Aktuelle Version, auf dem AYN Thor getestet: integrierter Updater (Update von 0.4.0, GitHub-Abfrage, Downgrade-Schutz, vollständiges Update zwischen zwei Testversionen). |
+| 0.4.0 | Vorige Version, auf dem AYN Thor getestet (fünf europäische Sprachen, Automatik, gespeicherte Sprachwahl). |
+| 0.3.2 | Version mit Deckübernahme und fehlenden Karten (im Labor geprüft). |
+| 0.3.1 | Auf dem AYN Thor getestet; nicht als GitHub-Release veröffentlicht. |
 
 Änderungen je Version: [CHANGELOG](https://github.com/shen61x/PPSSPP-Duo-TagForce/blob/main/tagforce/CHANGELOG.md) · Planung: [ROADMAP](https://github.com/shen61x/PPSSPP-Duo-TagForce/blob/main/tagforce/ROADMAP.md) · ausführliche deutsche Dokumentation: [tagforce/docs](https://github.com/shen61x/PPSSPP-Duo-TagForce/tree/main/tagforce/docs)
 
@@ -58,7 +59,7 @@ Du brauchst ein eigenes Abbild (ISO oder CSO) einer Disc, die du besitzt. Dieses
 
 ## Funktionen
 
-Alle folgenden Funktionen sind umgesetzt und auf dem AYN Thor getestet (mit Version 0.3.1, die Sprachen mit 0.4.0), sofern nicht anders angegeben. Spielhilfen sind **standardmäßig aus**.
+Alle folgenden Funktionen sind umgesetzt und auf dem AYN Thor getestet (mit Version 0.3.1, die Sprachen mit 0.4.0, der Updater mit 0.5.0), sofern nicht anders angegeben. Spielhilfen sind **standardmäßig aus**.
 
 **Unteres Display im Duell**
 - Lebenspunkte beider Seiten, Spielzug, Phase und aktive Seite.
@@ -85,7 +86,10 @@ Alle folgenden Funktionen sind umgesetzt und auf dem AYN Thor getestet (mit Vers
 - Export und Import von Tag-Force-3-Spielständen als ZIP im Emulator-Hauptmenü.
 - Start aus [Cocoon](#start-aus-cocoon) und anderen Frontends; „Beenden“ im Pausenmenü kehrt zum Frontend zurück.
 
-**Deckfunktionen (neu in 0.4.0, aus der Testversion 0.3.2; im Labor geprüft)**
+**Updates (neu in 0.5.0, auf dem AYN Thor getestet)**
+- Ein integrierter Updater unter Einstellungen → System installiert neuere Releases dieses Repositorys nach ihrer Prüfung; siehe [Updates](#updates).
+
+**Deckfunktionen (seit 0.3.2; im Labor geprüft)**
 - *Deck übernehmen*: macht ein Rezept nach einer Bestätigung zum aktuellen Deck (Haupt-, Extra- und Sidedeck). Das bisherige Deck wird vorher in einen freien Rezeptplatz gesichert und lässt sich im Spiel zurückladen. Nur im Hauptmenü des Spiels oder auf dem Spielfeld im Storymodus, nie im Duell, im Deck-Editor, im Laden oder während das Spiel speichert.
 - *Fehlende Karten*: benötigte, vorhandene und fehlende Exemplare je Karte, ein Reiter „Fehlt“ und das Ergänzen genau der fehlenden Exemplare einer Karte oder eines ganzen Decks.
 
@@ -122,6 +126,17 @@ Die europäische Disc enthält fünf vollständige Kartenarchive. TagForce-Duo l
 
 Probiere Spielhilfen und Deckfunktionen zuerst mit einer Kopie deines Spielstands aus und exportiere deine Spielstände vorher.
 
+## Updates
+
+Ab 0.5.0 findet und installiert Einstellungen → System → **Updates** neue Versionen:
+
+- **Suchen** liest das neueste stabile GitHub-Release dieses Repositorys (Tag `tagforce-vX.Y.Z`). **Änderungen** zeigt die Release-Notizen, **Herunterladen** zeigt den Fortschritt in Prozent und lässt sich abbrechen, **Installieren** erscheint erst, wenn der Download jede Prüfung bestanden hat. **Später** blendet eine Version im Hauptmenü aus.
+- Prüfungen vor dem Angebot zur Installation: HTTPS nur von GitHub, SHA-256-Prüfsummendatei und GitHubs Digest, Größe, Paketname, **dasselbe Signaturzertifikat wie die installierte App**, höhere Version und versionCode, Versionsnummer des Releases, Android-Version und arm64. Danach fragt Androids eigener Installer; keine stille Installation, kein Root.
+- Nicht während eines Duells oder Speichervorgangs. Vorher im Spiel speichern: Der Emulator beendet sich vor Androids Installationsdialog, danach die App neu starten. Spielstände, Einstellungen, Decks und Favoriten bleiben.
+- **Automatisch nach Updates suchen** ist standardmäßig aus. Eingeschaltet prüft die App höchstens einmal täglich beim Start, nie im Duell, und zeigt nur einen dezenten Hinweis hinter der Version im Hauptmenü; sie lädt und installiert nie von selbst.
+- Kein GitHub-Konto, kein Token, keine anderen Server; gesendet werden nur die Update-Anfragen. Ohne Internet funktioniert alles andere wie bisher.
+- Neue Berechtigungen in 0.5.0, nur für den Updater: Internet und „Unbekannte Apps installieren“ (Android fragt einmal). PPSSPPs eigene Versionsprüfung bleibt aus.
+
 ## Start aus Cocoon
 
 Cocoon ab 3.12 kennt eigene Player. Lege für PlayStation Portable einen Player mit der App `org.tagforceduo.android/org.ppsspp.ppsspp.PpssppActivity`, Übergabe `uri` und Typ `application/octet-stream` an oder importiere die fertige Plattformdatei [`tagforce/cocoon/psp-tagforce-duo.yaml`](https://github.com/shen61x/PPSSPP-Duo-TagForce/blob/main/tagforce/cocoon/psp-tagforce-duo.yaml). Wähle diesen Player nur für Tag Force 3. Anleitung: [`tagforce/cocoon/ANLEITUNG.md`](https://github.com/shen61x/PPSSPP-Duo-TagForce/blob/main/tagforce/cocoon/ANLEITUNG.md).
@@ -140,6 +155,7 @@ Die APK entsteht aus diesem Repository mit Android-SDK 37, NDK 29.0.14206865, CM
 - „Alle Partner freischalten“ gibt es nicht (keine unabhängige Bedingung gefunden), und 22 der 48 Booster bleiben „Ausverkauft“, bis das passende Kapitel erreicht ist (das entscheidet der Laden selbst).
 - Keine automatische Spielstandsicherung; Export und Import verwenden.
 - APKs aus GitHub Actions sind unsignierte Test-Builds und können keine installierte Version aktualisieren.
+- Updater (0.5.0): Nach der Installation die App selbst neu starten. Unter Android 8.x kann die App die Signatur eines Updates eventuell nicht lesen und bietet dann keine Installation an; die APK dann von Hand installieren. Versionen vor 0.5.0 haben keinen Updater.
 
 ## Lizenz
 

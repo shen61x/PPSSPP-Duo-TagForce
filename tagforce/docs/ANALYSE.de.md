@@ -455,3 +455,17 @@ Quellcodebefunde aus `BOOT.BIN` (`modehsys`, Datei-Offset = vaddr + 0x54, gelade
 - *Oberfläche:* 264 Texte je Sprache in `values-fr/it/es` (erzeugt und geprüft mit `tools/tf3_strings.py`), zwei Texte des nativen Emulator-Menüs in `fr_FR`, `it_IT`, `es_ES`, `es_LA`.
 
 **Grenzen:** Ein Sprachwechsel lädt den neuen Katalog (einmaliges Lesen von 533–600 KB); bis dahin zeigt das untere Display kurz „Spieldateien werden geprüft …“. Die Bildschirmtastatur der Deck-Suche bleibt QWERTZ; die Suche ignoriert Akzente (é = e, ñ = n, œ = oe). Japanisch ist auf der EU-Disc nicht vorhanden.
+
+### GitHub-Releases als Update-Quelle (Claude, 3. Dezember 2026, 0.5.0)
+
+Befund am veröffentlichten Release 0.4.0 (öffentliche, nicht angemeldete Abfragen; nur lesend):
+
+| Punkt | Beleg |
+|---|---|
+| API | `GET https://api.github.com/repos/shen61x/PPSSPP-Duo-TagForce/releases/latest` → 200, `tag_name` `tagforce-v0.4.0`, `draft` false, `prerelease` false, `body` = Release-Text (Markdown), drei Assets mit `name`, `state` `uploaded`, `size`, `content_type`, `browser_download_url` und `digest` (`sha256:…`) |
+| Limit | Antwortkopf `x-ratelimit-limit: 60`, `x-ratelimit-remaining`, `x-ratelimit-reset` (Unix-Sekunden); ETag vorhanden (nicht genutzt) |
+| Download | `https://github.com/shen61x/PPSSPP-Duo-TagForce/releases/download/tagforce-v0.4.0/<Datei>` → 302 auf `https://release-assets.githubusercontent.com/github-production-release-asset/…` (signierte, kurzlebige Adresse) → 200 |
+| Prüfsummendatei | `TagForce-Duo-0.4.0-arm64.apk.sha256`, 95 Bytes, eine Zeile `<sha256>  TagForce-Duo-0.4.0-arm64.apk` (sha256sum-Format) |
+| APK | 24.237.615 Bytes, SHA-256 `a534ccd1fcb09a2792cf6cdda4196bfbc2ed82adc1c9a0d4913e7eceb2bf1b3f` = Prüfsummendatei = GitHub-`digest`; Bibliotheken nur `lib/arm64-v8a/`; Zertifikat (keytool, v1-Signatur vorhanden) `CN=TagForce-Duo`, SHA-256 `e830639c52687806231566842bfff436f37f09580b0a7b651ee3570982e03ae3` |
+
+Folgerungen für den Updater: `releases/latest` liefert bereits nur stabile Releases, die Prüfung von `draft`/`prerelease` bleibt trotzdem; die Download-Adresse ist aus Tag und Dateiname vollständig vorhersagbar und wird exakt verlangt; Weiterleitungen gehen auf einen zweiten Host, der in die Erlaubnisliste gehört (älter: `objects.githubusercontent.com`); GitHubs `digest` ist eine zweite, unabhängige Quelle der Prüfsumme; ein Release ohne `.sha256` oder mit anderem Dateinamen ist für den Updater unsichtbar. Die Prüfsumme belegt keine Herkunft (wer die Release-Dateien ersetzen kann, ersetzt beide), deshalb entscheidet das Signaturzertifikat. `getPackageArchiveInfo` liest die Signaturzertifikate einer APK-Datei mit `GET_SIGNING_CERTIFICATES` ab Android 9; unter Android 8.x (`GET_SIGNATURES`) liefert es sie nicht verlässlich, dann wird keine Installation angeboten; AYN gibt für den Thor Android 13 an (oben), die tatsächliche Version wird beim Gerätetest festgehalten.

@@ -10,7 +10,7 @@ jdk=${1:-$project/.local/toolchain/jdk-17.0.21.1+2}
 jar=${2:-$project/.local/toolchain/android.jar}
 rm -rf -- "$work/stubs" "$work/classes"
 mkdir -p -- "$work/stubs/org/ppsspp/ppsspp" "$work/stubs/androidx/annotation" "$work/classes"
-mapfile -t sources < <(find "$emu/src/org/ppsspp/ppsspp/duo" "$emu/duo/src" -name '*.java' | sort)
+mapfile -t sources < <(find "$emu/src/org/ppsspp/ppsspp/duo" "$emu/duo/src" "$emu/duo/updatetest/src" -name '*.java' | sort)
 python3 - "$work/stubs/org/ppsspp/ppsspp/R.java" "$emu" "${sources[@]}" <<'PY'
 import re, sys, pathlib
 out, emu, files = sys.argv[1], pathlib.Path(sys.argv[2]), sys.argv[3:]

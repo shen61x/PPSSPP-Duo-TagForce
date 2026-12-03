@@ -5,7 +5,8 @@
 `tf3_strings.py check RES` (also run by the host tests) checks that the five files (values, values-de,
 values-fr, values-it, values-es) hold exactly the same keys and plural quantities, that every text has
 the same format arguments as the English one, that nothing is empty, and that apostrophes and quotes
-are escaped the way Android resources need it.
+are escaped the way Android resources need it, and that the updater's buttons and main menu notice
+stay short enough for one line (LIMITS).
 
 Terms follow the game's own texts in each language (card archive DLG_Text, menu tables of the disc):
 the game keeps the English phase names (Draw Phase …), "Life Points"/LP, "Deck", "Extra Deck", "Side
@@ -294,13 +295,13 @@ T = {
     'savedata_where': ('dans le menu principal', 'nel menu principale', 'en el menú principal'),
     'reset_settings': ('Réinitialiser les paramètres', 'Ripristina le impostazioni', 'Restablecer los ajustes'),
     'reset_settings_help': ('Remet tout sur cet écran aux valeurs par défaut (1×, fréquence d\'origine, Terrain Duo activé, langue '
-                            'Auto, multiplicateurs ×1). Une liste des Cartes Interdites/Limitées levée est rétablie. Les options '
+                            'Auto, multiplicateurs ×1, recherche automatique de mises à jour désactivée). Une liste des Cartes Interdites/Limitées levée est rétablie. Les options '
                             'du jeu appartiennent à la sauvegarde et restent.',
                             'Riporta tutto su questo schermo ai valori predefiniti (1×, frequenza originale, Campo Duo attivo, '
-                            'lingua Auto, moltiplicatori ×1). Una Lista di Carte Proibite/Limitate annullata viene ripristinata. '
+                            'lingua Auto, moltiplicatori ×1, ricerca automatica degli aggiornamenti disattivata). Una Lista di Carte Proibite/Limitate annullata viene ripristinata. '
                             'Le opzioni del gioco appartengono al salvataggio e restano.',
                             'Devuelve todo en esta pantalla a los valores predeterminados (1×, fotogramas originales, Campo Duo '
-                            'activado, idioma Auto, multiplicadores ×1). Una Lista de Cartas Prohibidas/Limitadas anulada se '
+                            'activado, idioma Auto, multiplicadores ×1, búsqueda automática de actualizaciones desactivada). Una Lista de Cartas Prohibidas/Limitadas anulada se '
                             'restaura. Las opciones del juego pertenecen a la partida y se mantienen.'),
     'reset': ('Réinitialiser', 'Ripristina', 'Restablecer'),
     'reset_done': ('valeurs par défaut rétablies', 'valori predefiniti ripristinati', 'valores predeterminados restaurados'),
@@ -483,6 +484,151 @@ T = {
     'take_no_backup': ('Ancien Deck remplacé sans sauvegarde.', 'Vecchio Deck sostituito senza backup.', 'Deck anterior sustituido sin copia.'),
     'add_done': ('%1$d exemplaires ajoutés. Sauvegarde dans le jeu pour les garder.', '%1$d copie aggiunte. Salva nel gioco per mantenerle.',
                  '%1$d copias añadidas. Guarda en el juego para conservarlas.'),
+    # Updater (0.5.0): Settings → System.
+    'update': ('Mises à jour',
+        'Aggiornamenti',
+        'Actualizaciones'),
+    'update_help': ("Cherche une nouvelle version de TagForce-Duo dans les publications GitHub du projet. Ne télécharge que si tu touches, vérifie la somme de contrôle, le paquet et la signature, et n'installe qu'après la demande d'Android. Sauvegardes, Decks et paramètres restent.",
+        'Cerca una nuova versione di TagForce-Duo nelle release GitHub del progetto. Scarica solo se tocchi, controlla checksum, pacchetto e firma e installa solo dopo la richiesta di Android. Salvataggi, Deck e impostazioni restano.',
+        'Busca una nueva versión de TagForce-Duo en las publicaciones de GitHub del proyecto. Solo descarga si tocas, comprueba la suma de control, el paquete y la firma, e instala solo después de que Android te pregunte. Las partidas, los Decks y los ajustes se mantienen.'),
+    'update_auto': ('Rechercher les mises à jour automatiquement',
+        'Cerca aggiornamenti automaticamente',
+        'Buscar actualizaciones automáticamente'),
+    'update_auto_help': ("Au plus une fois par jour au lancement du jeu, jamais pendant un Duel. Une nouvelle version s'affiche discrètement dans le menu principal ; rien n'est téléchargé ni installé tout seul. Désactivé par défaut ; sans Internet, tout fonctionne comme d'habitude.",
+        "Al massimo una volta al giorno all'avvio del gioco, mai durante un Duello. Una nuova versione appare discretamente nel menu principale; niente viene scaricato o installato da solo. Disattivato di default; senza Internet tutto funziona come sempre.",
+        'Como mucho una vez al día al iniciar el juego, nunca durante un Duelo. Una nueva versión aparece discretamente en el menú principal; nada se descarga ni se instala solo. Desactivado por defecto; sin Internet todo funciona como siempre.'),
+    'update_versions': ('Installée : %1$s · Disponible : %2$s',
+        'Installata: %1$s · Disponibile: %2$s',
+        'Instalada: %1$s · Disponible: %2$s'),
+    'update_unknown': ('non vérifiée',
+        'non verificata',
+        'sin comprobar'),
+    'update_never': ("Aucune recherche de mise à jour pour l'instant.",
+        'Nessuna ricerca di aggiornamenti finora.',
+        'Aún no se han buscado actualizaciones.'),
+    'update_last_check': ('Dernière recherche : %1$s',
+        'Ultima ricerca: %1$s',
+        'Última búsqueda: %1$s'),
+    'update_check': ('Rechercher',
+        'Cerca',
+        'Buscar'),
+    'update_download': ('Télécharger',
+        'Scarica',
+        'Descargar'),
+    'update_install': ('Installer',
+        'Installa',
+        'Instalar'),
+    'update_allow': ('Autoriser',
+        'Consenti',
+        'Permitir'),
+    'update_notes': ('Nouveautés',
+        'Novità',
+        'Novedades'),
+    'update_notes_hide': ('Masquer',
+        'Nascondi',
+        'Ocultar'),
+    'update_later': ('Plus tard',
+        'Più tardi',
+        'Más tarde'),
+    'update_checking': ('Recherche de mises à jour sur GitHub…',
+        'Ricerca di aggiornamenti su GitHub…',
+        'Buscando actualizaciones en GitHub…'),
+    'update_current': ('Tu as déjà la version la plus récente.',
+        'Hai già la versione più recente.',
+        'Ya tienes la versión más reciente.'),
+    'update_available': ("La version %1$s est disponible. Télécharge-la ou consulte d'abord les nouveautés.",
+        'La versione %1$s è disponibile. Scaricala o guarda prima le novità.',
+        'La versión %1$s está disponible. Descárgala o mira antes las novedades.'),
+    'update_downloading': ('Téléchargement… %1$d %% (%2$s sur %3$s)',
+        'Download in corso… %1$d%% (%2$s di %3$s)',
+        'Descargando… %1$d %% (%2$s de %3$s)'),
+    'update_verifying': ('Vérification du téléchargement (somme de contrôle, paquet, signature)…',
+        'Verifica del download (checksum, pacchetto, firma)…',
+        'Comprobando la descarga (suma de control, paquete, firma)…'),
+    'update_ready': ("La version %1$s est téléchargée et vérifiée. Sauvegarde d'abord dans le jeu, puis installe.",
+        'La versione %1$s è scaricata e verificata. Salva prima nel gioco, poi installa.',
+        'La versión %1$s está descargada y comprobada. Guarda primero en el juego y luego instala.'),
+    'update_confirm': ("Sauvegardé dans le jeu ? TagForce-Duo se ferme pour l'installation et la progression non sauvegardée est perdue. Touche à nouveau pour installer.",
+        "Hai salvato nel gioco? TagForce-Duo si chiude per l'installazione e i progressi non salvati vanno persi. Tocca di nuovo per installare.",
+        '¿Has guardado en el juego? TagForce-Duo se cierra para la instalación y el progreso sin guardar se pierde. Toca de nuevo para instalar.'),
+    'update_installing': ("Android te demande de confirmer l'installation. TagForce-Duo se ferme ; relance-le ensuite.",
+        "Android ti chiede di confermare l'installazione. TagForce-Duo si chiude; riavvialo dopo.",
+        'Android te pide confirmar la instalación. TagForce-Duo se cierra; ábrelo de nuevo después.'),
+    'update_permission': ("La version %1$s est prête. Android doit autoriser une fois TagForce-Duo à installer des applis : touche « Autoriser », active l'option et reviens.",
+        "La versione %1$s è pronta. Android deve consentire una volta a TagForce-Duo di installare app: tocca «Consenti», attiva l'opzione e torna qui.",
+        'La versión %1$s está lista. Android debe permitir una vez que TagForce-Duo instale apps: toca «Permitir», activa la opción y vuelve.'),
+    'update_cancelled': ('Téléchargement annulé ; le fichier partiel a été supprimé.',
+        'Download annullato; il file parziale è stato eliminato.',
+        'Descarga cancelada; el archivo parcial se ha eliminado.'),
+    'update_notice': ('Mise à jour %1$s',
+        'Aggiornamento %1$s',
+        'Actualización %1$s'),
+    'update_duel': ('Pas pendant un Duel. Recherche, téléchargement et installation sont possibles ensuite.',
+        'Non durante un Duello. Ricerca, download e installazione tornano possibili dopo.',
+        'No durante un Duelo. Buscar, descargar e instalar vuelve a ser posible después.'),
+    'update_saving': ('Le jeu sauvegarde ou charge. Attends la fin, puis installe.',
+        'Il gioco sta salvando o caricando. Attendi la fine, poi installa.',
+        'El juego está guardando o cargando. Espera a que termine y luego instala.'),
+    'update_error_network': ("Pas de connexion à GitHub. L'appli fonctionne hors ligne comme d'habitude ; réessaie plus tard.",
+        "Nessuna connessione a GitHub. L'app funziona offline come sempre; riprova più tardi.",
+        'Sin conexión con GitHub. La app funciona sin conexión como siempre; inténtalo más tarde.'),
+    'update_error_timeout': ("GitHub n'a pas répondu à temps. Réessaie plus tard.",
+        'GitHub non ha risposto in tempo. Riprova più tardi.',
+        'GitHub no respondió a tiempo. Inténtalo más tarde.'),
+    'update_error_tls': ("La connexion sécurisée à GitHub n'a pas pu être vérifiée. Vérifie la date et l'heure de l'appareil, ou le réseau.",
+        'Non è stato possibile verificare la connessione sicura a GitHub. Controlla data e ora del dispositivo o la rete.',
+        'No se pudo comprobar la conexión segura con GitHub. Revisa la fecha y la hora del dispositivo o la red.'),
+    'update_error_rate': ('La limite de GitHub pour les recherches est atteinte. Réessaie après %1$s.',
+        'È stato raggiunto il limite di GitHub per le ricerche. Riprova dopo le %1$s.',
+        'Se alcanzó el límite de GitHub para las búsquedas. Inténtalo después de las %1$s.'),
+    'update_error_http': ("GitHub a répondu avec l'erreur %1$d. Réessaie plus tard.",
+        "GitHub ha risposto con l'errore %1$d. Riprova più tardi.",
+        'GitHub respondió con el error %1$d. Inténtalo más tarde.'),
+    'update_error_release': ("La dernière publication sur GitHub n'a pas pu être lue. Rien n'a été téléchargé.",
+        "Non è stato possibile leggere l'ultima release su GitHub. Non è stato scaricato nulla.",
+        'No se pudo leer la última publicación de GitHub. No se descargó nada.'),
+    'update_error_files': ("La publication ne contient pas d'APK ou de fichier de somme de contrôle correspondant. Rien n'a été téléchargé.",
+        'La release non contiene un APK o un file di checksum adatto. Non è stato scaricato nulla.',
+        'La publicación no tiene un APK o un archivo de suma de control adecuado. No se descargó nada.'),
+    'update_error_source': ("Refusé : l'adresse n'est pas une adresse sécurisée du projet sur GitHub.",
+        "Rifiutato: l'indirizzo non è un indirizzo sicuro del progetto su GitHub.",
+        'Rechazado: la dirección no es una dirección segura del proyecto en GitHub.'),
+    'update_error_checksum': ('Le téléchargement ne correspond pas à sa somme SHA-256 et a été supprimé.',
+        'Il download non corrisponde al suo checksum SHA-256 ed è stato eliminato.',
+        'La descarga no coincide con su suma SHA-256 y se ha eliminado.'),
+    'update_error_incomplete': ('Le téléchargement est incomplet et a été supprimé. Réessaie.',
+        'Il download è incompleto ed è stato eliminato. Riprova.',
+        'La descarga está incompleta y se ha eliminado. Inténtalo de nuevo.'),
+    'update_error_space': ("Pas assez d'espace libre : %1$s sont nécessaires.",
+        'Spazio libero insufficiente: servono %1$s.',
+        'No hay suficiente espacio libre: se necesitan %1$s.'),
+    'update_error_package': ("L'APK n'est pas cette appli (autre nom de paquet) et a été supprimé.",
+        "L'APK non è questa app (altro nome del pacchetto) ed è stato eliminato.",
+        'El APK no es esta app (otro nombre de paquete) y se ha eliminado.'),
+    'update_error_signature': ("L'APK n'est pas signé avec la même clé que cette appli et a été supprimé.",
+        "L'APK non è firmato con la stessa chiave di questa app ed è stato eliminato.",
+        'El APK no está firmado con la misma clave que esta app y se ha eliminado.'),
+    'update_error_version': ("La version de l'APK ne correspond pas à la publication ; il a été supprimé.",
+        "La versione dell'APK non corrisponde alla release; è stato eliminato.",
+        'La versión del APK no coincide con la publicación; se ha eliminado.'),
+    'update_error_not_newer': ("L'APK n'est pas plus récent que l'appli installée (pas de retour à une version antérieure) ; il a été supprimé.",
+        "L'APK non è più recente dell'app installata (nessun downgrade); è stato eliminato.",
+        'El APK no es más reciente que la app instalada (no se vuelve a versiones anteriores); se ha eliminado.'),
+    'update_error_android': ("Cette mise à jour nécessite une version d'Android plus récente.",
+        'Questo aggiornamento richiede una versione di Android più recente.',
+        'Esta actualización necesita una versión de Android más reciente.'),
+    'update_error_abi': ('Cette mise à jour ne convient pas à cet appareil (ARM 64 bits requis).',
+        'Questo aggiornamento non è adatto a questo dispositivo (serve ARM a 64 bit).',
+        'Esta actualización no es apta para este dispositivo (se necesita ARM de 64 bits).'),
+    'update_error_apk': ("L'APK est endommagé et a été supprimé.",
+        "L'APK è danneggiato ed è stato eliminato.",
+        'El APK está dañado y se ha eliminado.'),
+    'update_error_aborted': ('Installation annulée. La mise à jour vérifiée reste prête.',
+        "Installazione annullata. L'aggiornamento verificato resta pronto.",
+        'Instalación cancelada. La actualización comprobada sigue lista.'),
+    'update_error_install': ("Android n'a pas installé la mise à jour (%1$s).",
+        "Android non ha installato l'aggiornamento (%1$s).",
+        'Android no instaló la actualización (%1$s).'),
 }
 
 # key: {quantity: (French, Italian, Spanish)}; "many" is given for every language (equal to "other").
@@ -510,6 +656,11 @@ P = {
 }
 
 FILES = {'en': 'values', 'de': 'values-de', 'fr': 'values-fr', 'it': 'values-it', 'es': 'values-es'}
+# Longest text (characters, format arguments filled with up to 7 characters) of labels that must fit one line
+# on the lower screen: the updater's buttons (up to three side by side) and its notice after the version in the
+# main menu title.
+LIMITS = {'update_check': 14, 'update_download': 14, 'update_install': 14, 'update_allow': 14, 'update_notes': 14,
+          'update_notes_hide': 14, 'update_later': 14, 'cancel': 14, 'confirm_short': 14, 'update_notice': 24}
 ENTRY = re.compile(r'<(string|plurals) name="tagforce_([^"]+)"([^>]*)>(.*?)</\1>', re.S)
 ITEM = re.compile(r'<item quantity="([a-z]+)">(.*?)</item>', re.S)
 FORMAT = re.compile(r'%(?:\d+\$)?[sd]')
@@ -592,6 +743,8 @@ def check(res):
                     found.append(f'{language}: {key} Formatangaben {FORMAT.findall(text)} statt {FORMAT.findall(reference)}')
                 if problems(text):
                     found.append(f'{language}: {key} unmaskiertes {problems(text)}')
+                if key in LIMITS and len(FORMAT.sub('0.10.10', re.sub(r'\\(.)', r'\1', text))) > LIMITS[key]:
+                    found.append(f'{language}: {key} zu lang für eine Zeile ({len(text)} > {LIMITS[key]} Zeichen)')
     for line in found:
         print('FEHLER', line)
     keys = len(english)

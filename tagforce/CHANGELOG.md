@@ -2,7 +2,28 @@
 
 All versions are based on PPSSPP-Duo `duo-v0.13.0` (`341cf6d6`). "Device" means tested by the maintainer on the AYN Thor; "lab" means tested with the libretro core and copies of a test save.
 
-## 0.3.2 – unreleased (lab-tested, device test pending)
+## 0.4.0 – device
+
+Device test on the AYN Thor: all five languages, Auto mode and the kept language choice. Also first release of the deck functions of the 0.3.2 test version (below).
+
+**Tested**
+- Device: all five languages, Auto mode, language choice kept after a restart.
+- Automated: 17,765 card entries with identical IDs and values in all languages, HD artwork mapping, type-line terms against the game's own texts, damaged archives, 264 interface texts × 5 languages, save, deck recipe, patch and build tests, reproducible source tree `38f7db73`.
+- Lab: the game's language screen and *Language Settings*, save state loading, Italian, French, Spanish and English duels compared with the game's own card display.
+
+**Added**
+- **Five European languages** for cards, deck recipes and the whole lower-screen interface: English, German, French, Italian and Spanish. Card name, text, monster type, card kind, attribute, level and printed and current ATK/DEF come from the matching card archive of your own disc (`cardinfo_eng/ger/fra/ita/spa.ehp`, 3,553 cards each); HD artwork is shared by all languages. No machine translation, no external card database.
+- **Automatic language:** the lower screen follows the language the game itself runs in (chosen in the game's language screen or main menu, or brought by the loaded save), not the Android or emulator language. Read-only from the save work area; switches also during a duel and after loading a save state.
+- **Language setting** under Display: Auto (default), Deutsch, English, Español, Français, Italiano, with a line showing the game's and the shown language. The choice is kept across restarts.
+- French, Italian and Spanish texts for every screen of the app, using the game's own terms in each language (types, attributes, card kinds, recipe and ban-list names, option names); the emulator's "Tag Force 3 Saved Data" entry in French, Italian and Spanish.
+
+**Safety and memory**
+- Only the card archive of the shown language is read and kept in memory; switching drops the other language's catalog, search index and cached texts. A damaged or changed archive is refused (checksum) and English is shown instead; texts of two languages are never mixed.
+
+**Changed**
+- Deck search ignores accents in all languages (é = e, ñ = n, œ = oe); the "Series" grouping knows the generic first words of French, Italian and Spanish card names. German and English groups are unchanged.
+
+## 0.3.2 – not released on its own (lab-tested; included in 0.4.0)
 
 **Added**
 - Deck recipes: **Use deck** takes a recipe over as the current deck (main, extra and side deck, Destiny cards) after a confirmation on the lower screen showing name, deck sizes, owned and missing copies, ban list state and the backup slot.

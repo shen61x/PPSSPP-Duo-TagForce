@@ -2,7 +2,7 @@
 
 ## Next
 
-1. **Device test of 0.3.2** on the AYN Thor (deck takeover, missing cards, locks during duel, deck editor, shop and saving). Release only after the maintainer's explicit approval.
+1. **Separate device check of the deck functions** (released with 0.4.0, lab-tested): deck takeover, missing cards, locks during duels, in the deck editor, in the shop and while saving.
 2. Obtainium: confirm that update detection works with the release tags and APK names.
 3. Run the manual unsigned APK workflow once to confirm the public source builds on GitHub runners.
 

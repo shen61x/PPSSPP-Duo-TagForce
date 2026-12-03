@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Java-Typprüfung des Duo-Pakets gegen android.jar (SDK 37) und Androids java.*-API ohne Gradle.
 # Erzeugt ein R-Stub aus den im Quelltext referenzierten Ressourcen und prüft
-# zusätzlich, dass jede referenzierte String-Ressource in values/ und values-de/ existiert.
+# zusätzlich, dass jede referenzierte String-Ressource in allen fünf Sprachen (values, -de, -fr, -it, -es) existiert.
 set -euo pipefail
 project=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)
 emu="$project/emulator/android"
@@ -24,7 +24,7 @@ missing = []
 for name in sorted(refs.get('string', ())):
     if not name.startswith('tagforce_'):
         continue
-    for variant in ('values', 'values-de'):
+    for variant in ('values', 'values-de', 'values-fr', 'values-it', 'values-es'):
         found = any(name in names(p) for p in (emu / 'res' / variant).glob('*.xml'))
         if not found:
             missing.append(f'{variant}/{name}')

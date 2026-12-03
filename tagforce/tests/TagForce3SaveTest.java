@@ -61,6 +61,19 @@ public final class TagForce3SaveTest {
 		unnamed[TagForce3Save.HEADER_SIZE + 1] = 0;
 		check(!TagForce3Save.View.of(unnamed).loaded, "Ohne Spielername nicht geladen");
 		check(TagForce3Save.View.of(new byte[5]) == null && TagForce3Save.View.of(null) == null, "Unvollständiger Ausschnitt");
+		// Game language: +0xFE04 bits 0-2 (1 eng, 2 ger, 3 fra, 4 ita, 5 spa), the other bits are options.
+		TagForce3Data.Language[] expected = {null, TagForce3Data.Language.EN, TagForce3Data.Language.DE, TagForce3Data.Language.FR,
+			TagForce3Data.Language.IT, TagForce3Data.Language.ES, null, null};
+		for (int code = 0; code < 8; code++) {
+			byte[] options = {(byte)(0x28 | code), (byte)0xa8, 0x10};
+			check(TagForce3Save.language(TagForce3Save.View.of(frame(0x00030000, 9000, 38, 38, options))) == expected[code],
+				"Spielsprache aus Optionsbits " + code);
+			check((TagForce3Save.withOption(options, TagForce3Save.Option.MESSAGE_SPEED, 2)[0] & 7) == code,
+				"Optionsänderung behält die Spielsprache " + code);
+		}
+		check(TagForce3Save.language(null) == null, "Ohne Ausschnitt keine Spielsprache");
+		// Before boot the work area is empty: language 0, nothing is switched.
+		check(TagForce3Save.language(TagForce3Save.View.of(frame(0, 0, 0, 0, new byte[3]))) == null, "Leerer Arbeitsbereich: unbekannt");
 	}
 
 	private static void dpMultiplier() {
@@ -251,6 +264,11 @@ public final class TagForce3SaveTest {
 		TagForce3Save.View view = new TagForce3Save.View(header, profile);
 		String name = path.getFileName().toString();
 		check(view.loaded, name + ": Spielstand über Slotindex aufgelöst");
+		// All lab sessions ran the German test save; .local/probe/lang-save switched it in the game's own
+		// "Language Settings" (not saved): dumps it_*, fr_*, es_*, en_* hold that language.
+		TagForce3Data.Language language = TagForce3Data.Language.DE;
+		for (TagForce3Data.Language l : TagForce3Data.Language.values()) if (name.startsWith(l.tag + "_")) language = l;
+		check(TagForce3Save.language(view) == language, name + ": Spielsprache " + language + " aus +0xFE04");
 		byte[] records = Arrays.copyOfRange(ram, base + TagForce3Save.CARDS, base + TagForce3Save.CARDS + TagForce3Save.CARD_BYTES);
 		check(TagForce3Save.listState(records, ids, banlist) == TagForce3Save.ListState.GAME, name + ": Spielstand trägt die Disc-Bannliste");
 		int owned = TagForce3Save.owned(records, ids, banlist);

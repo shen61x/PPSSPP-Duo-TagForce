@@ -28,14 +28,15 @@ English version: [README.md](README.md)
   </tr>
 </table>
 
-<sub>Screenshots von TagForce-Duo 0.3.2 (noch nicht veröffentlicht) auf dem AYN Thor mit deutscher Oberfläche. Die sichtbaren Spielgrafiken gehören ihren Rechteinhabern und dienen nur der Veranschaulichung der Software; sie sind weder Teil der Software dieses Repositorys noch der APK, die keine Spieldateien enthalten.</sub>
+<sub>Screenshots einer Testversion 0.3.2 auf dem AYN Thor mit deutscher Oberfläche (ihre Deckfunktionen sind Teil von 0.4.0). Die sichtbaren Spielgrafiken gehören ihren Rechteinhabern und dienen nur der Veranschaulichung der Software; sie sind weder Teil der Software dieses Repositorys noch der APK, die keine Spieldateien enthalten.</sub>
 
 ## Stand
 
 | Version | Stand |
 |---|---|
-| **0.3.1** | Aktuelle stabile Version, auf dem AYN Thor getestet. |
-| 0.3.2 | Quellcode auf `main`, im Labor geprüft (Libretro-Kern, Kopien eines Testspielstands). **Wird erst nach bestandenem Gerätetest veröffentlicht.** |
+| **0.4.0** | Aktuelle Version, auf dem AYN Thor getestet (fünf europäische Sprachen, Automatik, gespeicherte Sprachwahl). Enthält die Deckfunktionen von 0.3.2 (im Labor geprüft). |
+| 0.3.2 | Testversion, nicht einzeln veröffentlicht; ihre Deckfunktionen sind Teil von 0.4.0. |
+| 0.3.1 | Vorige Version, auf dem AYN Thor getestet. |
 
 Änderungen je Version: [CHANGELOG](https://github.com/shen61x/PPSSPP-Duo-TagForce/blob/main/tagforce/CHANGELOG.md) · Planung: [ROADMAP](https://github.com/shen61x/PPSSPP-Duo-TagForce/blob/main/tagforce/ROADMAP.md) · ausführliche deutsche Dokumentation: [tagforce/docs](https://github.com/shen61x/PPSSPP-Duo-TagForce/tree/main/tagforce/docs)
 
@@ -57,11 +58,11 @@ Du brauchst ein eigenes Abbild (ISO oder CSO) einer Disc, die du besitzt. Dieses
 
 ## Funktionen
 
-Alle folgenden Funktionen sind umgesetzt und mit Version 0.3.1 auf dem AYN Thor getestet, sofern nicht anders angegeben. Spielhilfen sind **standardmäßig aus**.
+Alle folgenden Funktionen sind umgesetzt und auf dem AYN Thor getestet (mit Version 0.3.1, die Sprachen mit 0.4.0), sofern nicht anders angegeben. Spielhilfen sind **standardmäßig aus**.
 
 **Unteres Display im Duell**
 - Lebenspunkte beider Seiten, Spielzug, Phase und aktive Seite.
-- Die ausgewählte sichtbare Karte: Name, Stufe, Eigenschaft, Typ, aktuelle ATK/DEF auf dem Feld, HD-Bild und vollständiger Kartentext aus deiner Disc (Deutsch oder Englisch nach Emulatorsprache). Tippen vergrößert das Bild.
+- Die ausgewählte sichtbare Karte: Name, Stufe, Eigenschaft, Typ, aktuelle ATK/DEF auf dem Feld, HD-Bild und vollständiger Kartentext aus deiner Disc, in der Sprache des Spiels (siehe [Sprachen](#sprachen)). Tippen vergrößert das Bild.
 - Nur öffentliche Informationen: verdeckte Karten des Gegners werden nie gezeigt.
 
 **Oberes Display im Duell**
@@ -84,9 +85,30 @@ Alle folgenden Funktionen sind umgesetzt und mit Version 0.3.1 auf dem AYN Thor 
 - Export und Import von Tag-Force-3-Spielständen als ZIP im Emulator-Hauptmenü.
 - Start aus [Cocoon](#start-aus-cocoon) und anderen Frontends; „Beenden“ im Pausenmenü kehrt zum Frontend zurück.
 
-**Neu in 0.3.2 (im Labor geprüft, noch nicht veröffentlicht)**
+**Deckfunktionen (neu in 0.4.0, aus der Testversion 0.3.2; im Labor geprüft)**
 - *Deck übernehmen*: macht ein Rezept nach einer Bestätigung zum aktuellen Deck (Haupt-, Extra- und Sidedeck). Das bisherige Deck wird vorher in einen freien Rezeptplatz gesichert und lässt sich im Spiel zurückladen. Nur im Hauptmenü des Spiels oder auf dem Spielfeld im Storymodus, nie im Duell, im Deck-Editor, im Laden oder während das Spiel speichert.
 - *Fehlende Karten*: benötigte, vorhandene und fehlende Exemplare je Karte, ein Reiter „Fehlt“ und das Ergänzen genau der fehlenden Exemplare einer Karte oder eines ganzen Decks.
+
+**Sprachen (neu in 0.4.0, auf dem AYN Thor getestet)**
+- Karten, Deck-Rezepte und alle Texte des unteren Displays auf Englisch, Deutsch, Französisch, Italienisch oder Spanisch, automatisch nach der Sprache des Spiels oder von Hand gewählt (siehe [Sprachen](#sprachen)).
+
+## Sprachen
+
+Die europäische Disc enthält fünf vollständige Kartenarchive. TagForce-Duo liest das der angezeigten Sprache aus deiner Disc; die HD-Bilder sind für alle gleich.
+
+| Sprache | Kartenarchiv | Karten | Kartenbegriffe | Oberfläche |
+|---|---|---|---|---|
+| English | `cardinfo_eng.ehp` | 3.553 | TCG-Begriffe | ja |
+| Deutsch | `cardinfo_ger.ehp` | 3.553 | TCG-Begriffe | ja |
+| Français | `cardinfo_fra.ehp` | 3.553 | Begriffe des Spiels | ja (0.4.0) |
+| Italiano | `cardinfo_ita.ehp` | 3.553 | Begriffe des Spiels | ja (0.4.0) |
+| Español | `cardinfo_spa.ehp` | 3.553 | Begriffe des Spiels | ja (0.4.0) |
+
+- **Auto** (Standard): Das untere Display folgt der Sprache, in der Tag Force 3 läuft. Das Spiel wählt sie selbst: auf seinem Sprachbildschirm beim ersten Start, unter *Spracheinstellungen* im Hauptmenü oder aus dem geladenen Spielstand. Android- und Emulatorsprache spielen keine Rolle.
+- **Manuell:** Einstellungen → Anzeige → Sprache: Deutsch, English, Español, Français oder Italiano. Die Wahl bleibt nach einem Neustart erhalten; *Einstellungen zurücksetzen* stellt wieder Auto ein.
+- Andere Sprachen ergeben Englisch, ebenso ein beschädigtes oder verändertes Kartenarchiv. Nur das Kartenarchiv der angezeigten Sprache liegt im Speicher.
+- Die PSP-Speicherdialoge folgen der Systemsprache des Emulators, die Übertragungsdialoge der Spielstände der Android-Sprache.
+- 0.3.x und älter zeigen nur Deutsch oder Englisch nach Emulatorsprache.
 
 ## Installation
 
@@ -113,6 +135,7 @@ Die APK entsteht aus diesem Repository mit Android-SDK 37, NDK 29.0.14206865, CM
 - Nur Tag Force 3 EU `ULES01183` 1.02, nur auf dem AYN Thor getestet.
 - 60 FPS nur bei 2× und 4×; bei 1× müssten alle Bildzähler des Spiels geändert werden.
 - Bei eingeschaltetem WLAN (Netzwerkduelle) bleibt die Duellgeschwindigkeit bei 1×.
+- Die Tastatur der Decksuche bleibt QWERTZ (die Suche ignoriert Akzente).
 - Spielhilfen und Deckfunktionen ändern den Spielstand im Speicher; dauerhaft erst nach dem Speichern im Spiel. Zuerst mit einer Kopie ausprobieren.
 - „Alle Partner freischalten“ gibt es nicht (keine unabhängige Bedingung gefunden), und 22 der 48 Booster bleiben „Ausverkauft“, bis das passende Kapitel erreicht ist (das entscheidet der Laden selbst).
 - Keine automatische Spielstandsicherung; Export und Import verwenden.

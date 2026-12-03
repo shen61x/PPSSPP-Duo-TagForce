@@ -28,14 +28,15 @@ Deutsche Fassung: [README.de.md](README.de.md)
   </tr>
 </table>
 
-<sub>Screenshots of TagForce-Duo 0.3.2 (not yet released) on the AYN Thor with the German interface. The game graphics visible in them belong to their rights holders and are shown only to illustrate the software; they are not part of this repository's software or of the APK, which contain no game files.</sub>
+<sub>Screenshots of a 0.3.2 test build on the AYN Thor with the German interface (its deck functions are part of 0.4.0). The game graphics visible in them belong to their rights holders and are shown only to illustrate the software; they are not part of this repository's software or of the APK, which contain no game files.</sub>
 
 ## Status
 
 | Version | State |
 |---|---|
-| **0.3.1** | Current stable release, tested on the AYN Thor. |
-| 0.3.2 | Source on `main`, tested in the lab (libretro core, copies of a test save). **Not released** until the device test is passed. |
+| **0.4.0** | Current release, tested on the AYN Thor (five European languages, Auto mode, kept language choice). Includes the deck functions of 0.3.2 (lab-tested). |
+| 0.3.2 | Test version, not released on its own; its deck functions are part of 0.4.0. |
+| 0.3.1 | Previous release, tested on the AYN Thor. |
 
 Changes per version: [CHANGELOG](https://github.com/shen61x/PPSSPP-Duo-TagForce/blob/main/tagforce/CHANGELOG.md) · Plans: [ROADMAP](https://github.com/shen61x/PPSSPP-Duo-TagForce/blob/main/tagforce/ROADMAP.md)
 
@@ -57,11 +58,11 @@ You need your own disc image (ISO or CSO) of the game, dumped from a disc you ow
 
 ## Features
 
-All features below are implemented and were tested on the AYN Thor with version 0.3.1 unless marked otherwise. Game aids are **off by default**.
+All features below are implemented and were tested on the AYN Thor (with version 0.3.1, the languages with 0.4.0) unless marked otherwise. Game aids are **off by default**.
 
 **Lower screen during a duel**
 - Life points of both sides, turn, phase and active side.
-- The selected visible card: name, level, attribute, type, current ATK/DEF on the field, HD artwork and full card text from your disc (German or English, following the emulator language). Tap the art to zoom.
+- The selected visible card: name, level, attribute, type, current ATK/DEF on the field, HD artwork and full card text from your disc, in the game's language (see [Languages](#languages)). Tap the art to zoom.
 - Only public information: the opponent's hidden cards are never revealed.
 
 **Upper screen during a duel**
@@ -84,9 +85,30 @@ All features below are implemented and were tested on the AYN Thor with version 
 - Export and import of Tag Force 3 saves as ZIP files from the emulator's main menu.
 - Start from [Cocoon](#start-from-cocoon) and other frontends; "Exit" in the pause menu returns to the frontend.
 
-**New in 0.3.2 (lab-tested, not yet released)**
+**Deck functions (new in 0.4.0, from the 0.3.2 test version; lab-tested)**
 - *Use deck*: makes a recipe your current deck after a confirmation (main, extra and side deck). The old deck is saved to a free recipe slot first and can be loaded back in the game. Only in the game's main menu or on the story field, never during a duel, in the deck editor, in the shop or while the game saves.
 - *Missing cards*: needed, owned and missing copies per card, a "Missing" tab, and adding exactly the missing copies of one card or of a whole deck.
+
+**Languages (new in 0.4.0, tested on the AYN Thor)**
+- Cards, deck recipes and all texts of the lower screen in English, German, French, Italian or Spanish, following the game's own language automatically or set by hand (see [Languages](#languages)).
+
+## Languages
+
+The European disc holds five complete card archives. TagForce-Duo reads the one of the shown language from your disc; the HD artwork is the same for all of them.
+
+| Language | Card archive | Cards | Card terms | Interface |
+|---|---|---|---|---|
+| English | `cardinfo_eng.ehp` | 3,553 | TCG terms | yes |
+| Deutsch | `cardinfo_ger.ehp` | 3,553 | TCG terms | yes |
+| Français | `cardinfo_fra.ehp` | 3,553 | the game's own terms | yes (0.4.0) |
+| Italiano | `cardinfo_ita.ehp` | 3,553 | the game's own terms | yes (0.4.0) |
+| Español | `cardinfo_spa.ehp` | 3,553 | the game's own terms | yes (0.4.0) |
+
+- **Auto** (default): the lower screen follows the language Tag Force 3 runs in. The game chooses it itself: on its language screen at the first start, under *Language Settings* in its main menu, or from the loaded save. The Android and emulator languages do not matter.
+- **Manual**: Settings → Display → Language: Deutsch, English, Español, Français or Italiano. The choice is kept across restarts; *Reset settings* returns to Auto.
+- Other languages fall back to English, and so does a damaged or changed card archive. Only the card archive of the shown language is kept in memory.
+- The PSP save dialogs follow the emulator's system language, the save transfer dialogs the Android language.
+- 0.3.x and earlier show German or English only, following the emulator language.
 
 ## Installation
 
@@ -113,6 +135,7 @@ The APK is built from this repository with the Android SDK 37, NDK 29.0.14206865
 - Only Tag Force 3 EU `ULES01183` 1.02. Only tested on the AYN Thor.
 - 60 FPS is available at 2× and 4× only; at 1× the game's frame counters would all need changes.
 - Duel speed stays at 1× while WLAN is enabled (network duels).
+- The deck search keyboard keeps its QWERTZ layout (the search ignores accents).
 - Game aids and deck functions change the save in memory; nothing is permanent until you save in the game. Use a copy of your save first.
 - "Unlock all partners" is not available (no independent unlock condition found), and 22 of the 48 booster packs stay "sold out" until the matching story chapter (the shop's own code decides).
 - No automatic save backups; use export and import.

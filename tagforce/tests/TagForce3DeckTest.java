@@ -14,9 +14,9 @@ import java.util.Set;
 import org.ppsspp.ppsspp.duo.games.tagforce.TagForce3Data.Language;
 
 /**
- * Deck database: synthetic save blocks always; with a folder of the local disc files (BOOT.BIN,
- * cardinfo_ger.ehp, cardinfo_eng.ehp) also the real recipes, owners, names and boosters, and with RAM
- * dumps of separate test states the current deck of the loaded save.
+ * Deck database: synthetic save blocks always; with a folder of the local disc files (BOOT.BIN, the five
+ * cardinfo_<eng/ger/fra/ita/spa>.ehp) also the real recipes, owners, names and boosters in every language,
+ * and with RAM dumps of separate test states the current deck of the loaded save.
  */
 public final class TagForce3DeckTest {
 	private static int checks;
@@ -32,16 +32,16 @@ public final class TagForce3DeckTest {
 			TagForce3Decks.Database database = TagForce3Decks.parse(boot);
 			recipes(database);
 			names(database);
+			languages(database);
 			packs(database);
 			malformed(boot);
 			fuzz(boot);
-			Path de = Path.of(args[0], "cardinfo_ger.ehp"), en = Path.of(args[0], "cardinfo_eng.ehp");
-			if (Files.isReadable(de) && Files.isReadable(en)) {
-				TagForce3Data.Catalog german = new TagForce3Data.Catalog(Files.readAllBytes(de), Language.DE);
-				TagForce3Data.Catalog english = new TagForce3Data.Catalog(Files.readAllBytes(en), Language.EN);
-				cards(database, german);
-				index(database, german, Language.DE);
-				index(database, english, Language.EN);
+			for (Language language : Language.values()) {
+				Path archive = Path.of(args[0], language.archive);
+				if (!Files.isReadable(archive)) continue;
+				TagForce3Data.Catalog catalog = new TagForce3Data.Catalog(Files.readAllBytes(archive), language);
+				if (language == Language.DE) cards(database, catalog);
+				index(database, catalog, language);
 			}
 			Path album = Path.of(args[0], "cardalbum.ehp");
 			if (Files.isReadable(album)) {
@@ -98,6 +98,23 @@ public final class TagForce3DeckTest {
 		for (int row = 0; row < database.owners.length; row += 3) {
 			check(!database.ownerName(Language.DE, database.owners[row]).isEmpty(), "Jeder Besitzer hat einen Namen");
 		}
+	}
+
+	/** Recipe, character and booster names exist in all five languages and differ where the game translates them. */
+	private static void languages(TagForce3Decks.Database database) {
+		for (Language language : Language.values()) {
+			for (TagForce3Decks.Deck deck : database.recipes) check(!database.deckName(language, deck).isBlank(), language + ": Rezeptname");
+			for (int row = 0; row < database.owners.length; row += 3) {
+				check(!database.ownerName(language, database.owners[row]).isBlank(), language + ": Besitzername");
+			}
+			for (TagForce3Decks.Pack pack : database.packs) check(!database.packName(language, pack).isBlank(), language + ": Boostername");
+		}
+		check(database.packName(Language.FR, database.packs[0]).equals("Apprenti Dompteur")
+			&& database.packName(Language.IT, database.packs[0]).equals("Primi Mostri")
+			&& database.packName(Language.ES, database.packs[0]).equals("Monstruos para Principiante"), "Boostername FR/IT/ES");
+		check(database.ownerName(Language.IT, 3).equals("Syrus Truesdale"), "Charakter 3 italienisch (wie im Laborduell)");
+		check(TagForce3Decks.fold("Cœur Élémentaire").equals("coeur elementaire") && TagForce3Decks.fold("Dragón").equals("dragon")
+			&& TagForce3Decks.fold("Città").equals("citta"), "Suche ohne Akzente (œ, é, ó, à)");
 	}
 
 	private static void packs(TagForce3Decks.Database database) {

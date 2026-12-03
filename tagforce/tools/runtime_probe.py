@@ -45,7 +45,9 @@ class Core:
         system = output / 'system' / 'PPSSPP'
         if not system.exists():
             system.symlink_to(assets, target_is_directory=True)
-        self.settings = {b'ppsspp_backend': b'none', b'ppsspp_language': b'German',
+        # PSP system language (libretro option value, e.g. German, English, French, Spanish, Italian).
+        language = os.environ.get('TF3_LAB_LANGUAGE', 'German').encode('ascii')
+        self.settings = {b'ppsspp_backend': b'none', b'ppsspp_language': language,
                          b'ppsspp_software_rendering': b'enabled'}
         signatures = [
             ('environment', c.c_bool, (c.c_uint, c.c_void_p), self.environment),

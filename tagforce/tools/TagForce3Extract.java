@@ -12,7 +12,7 @@ import org.ppsspp.ppsspp.duo.games.tagforce.TagForce3Data;
 /** Local disc verification and optional export. Never an Android APK input. */
 public final class TagForce3Extract {
 	public static void main(String[] args) throws IOException {
-		if (args.length < 3 || args.length > 4) throw new IllegalArgumentException("ISO STAGED_DISC OUTPUT [de|en]");
+		if (args.length < 3 || args.length > 4) throw new IllegalArgumentException("ISO STAGED_DISC OUTPUT [de|en|fr|it|es]");
 		ImageIO.setUseCache(false);
 		Path staged = Path.of(args[1]);
 		Path output = Path.of(args[2]);
@@ -27,7 +27,7 @@ public final class TagForce3Extract {
 		}
 		Files.createDirectories(output.resolve("art"));
 		int imageCount = 0;
-		String tableName = language == TagForce3Data.Language.DE ? "karten-de.tsv" : "karten-en.tsv";
+		String tableName = "karten-" + language.tag + ".tsv";
 		try (RandomAccessFile iso = new RandomAccessFile(args[0], "r");
 				BufferedWriter table = Files.newBufferedWriter(output.resolve(tableName), StandardCharsets.UTF_8)) {
 			if (start < 0 || size < TagForce3Data.ART_INDEX_SIZE || start > iso.length() - size) {

@@ -25,7 +25,7 @@ public final class TagForce3Test {
 		discIdentity();
 		workerCompletion();
 		languages();
-		if (args.length == 1) bilingual(Path.of(args[0]));
+		if (args.length == 1) fiveLanguages(Path.of(args[0]));
 		System.out.println(checks + " Host-Prüfungen bestanden");
 	}
 
@@ -127,22 +127,215 @@ public final class TagForce3Test {
 	private static void languages() {
 		check(TagForce3Data.Language.fromEmulator("de_DE") == TagForce3Data.Language.DE
 			&& TagForce3Data.Language.fromEmulator("en_US") == TagForce3Data.Language.EN, "Emulatorsprachen");
+		check(TagForce3Data.Language.fromEmulator("fr_FR") == TagForce3Data.Language.FR
+			&& TagForce3Data.Language.fromEmulator("it_IT") == TagForce3Data.Language.IT
+			&& TagForce3Data.Language.fromEmulator("es_LA") == TagForce3Data.Language.ES
+			&& TagForce3Data.Language.fromEmulator("es-ES") == TagForce3Data.Language.ES, "Emulatorsprachen FR/IT/ES");
+		check(TagForce3Data.Language.fromEmulator("pt_BR") == TagForce3Data.Language.EN
+			&& TagForce3Data.Language.fromEmulator("ja_JP") == TagForce3Data.Language.EN
+			&& TagForce3Data.Language.fromEmulator(null) == TagForce3Data.Language.EN
+			&& TagForce3Data.Language.fromEmulator("") == TagForce3Data.Language.EN
+			&& TagForce3Data.Language.fromEmulator("des") == TagForce3Data.Language.EN, "Nicht unterstützte Sprache: Englisch");
+		// Game numbers: BOOT.BIN table jpn, eng, ger, fra, ita, spa (vaddr 0x74C88); 0 = before boot / Japanese.
+		TagForce3Data.Language[] game = {null, TagForce3Data.Language.EN, TagForce3Data.Language.DE, TagForce3Data.Language.FR,
+			TagForce3Data.Language.IT, TagForce3Data.Language.ES, null, null};
+		for (int code = 0; code < 8; code++) check(TagForce3Data.Language.fromGame(code) == game[code], "Spielsprache " + code);
+		check(TagForce3Data.Language.fromTag("it") == TagForce3Data.Language.IT && TagForce3Data.Language.fromTag("auto") == null
+			&& TagForce3Data.Language.fromTag("") == null && TagForce3Data.Language.fromTag(null) == null, "Gespeicherte Wahl");
+		check(Arrays.equals(TagForce3Data.Language.CHOICES, new TagForce3Data.Language[] {null, TagForce3Data.Language.DE,
+			TagForce3Data.Language.EN, TagForce3Data.Language.ES, TagForce3Data.Language.FR, TagForce3Data.Language.IT}),
+			"Auswahl: Automatisch, Deutsch, English, Español, Français, Italiano");
+		var none = java.util.EnumSet.noneOf(TagForce3Data.Language.class);
+		var it = TagForce3Data.Language.IT;
+		var fr = TagForce3Data.Language.FR;
+		var de = TagForce3Data.Language.DE;
+		var en = TagForce3Data.Language.EN;
+		check(TagForce3Data.Language.shown(null, it, de, "de_DE", none) == it, "Automatisch folgt der Spielsprache, nicht dem Emulator");
+		check(TagForce3Data.Language.shown(fr, it, de, "de_DE", none) == fr, "Manuelle Wahl hat Vorrang");
+		check(TagForce3Data.Language.shown(null, null, it, "de_DE", none) == it, "Vor der Erkennung: zuletzt gesehene Spielsprache");
+		check(TagForce3Data.Language.shown(null, null, null, "es_ES", none) == TagForce3Data.Language.ES, "Erster Start: Emulatorsprache");
+		check(TagForce3Data.Language.shown(null, null, null, "nl_NL", none) == en, "Erster Start, nicht unterstützt: Englisch");
+		check(TagForce3Data.Language.shown(null, it, null, "de_DE", java.util.EnumSet.of(it)) == en, "Beschädigtes Archiv: Englisch");
+		check(TagForce3Data.Language.shown(fr, it, null, "de_DE", java.util.EnumSet.of(fr)) == en, "Gewähltes Archiv beschädigt: Englisch");
+		check(TagForce3Data.Language.shown(null, en, null, "de_DE", java.util.EnumSet.of(en)) == en,
+			"Englisch selbst beschädigt: bleibt Englisch (Meldung Disc ungültig)");
+		check(TagForce3Terms.languages() == TagForce3Data.Language.values().length, "Begriffe für jede Sprache");
+		var names = new java.util.HashSet<String>();
+		for (var language : TagForce3Data.Language.values()) {
+			check(language.size >= 500_000 && language.size <= TagForce3Data.CATALOG_SIZE && language.hash.length() == 64, language + " Archivkennung");
+			names.add(language.name);
+		}
+		check(names.equals(java.util.Set.of("English", "Deutsch", "Français", "Italiano", "Español")), "Eigennamen der Sprachen");
 	}
 
-	private static void bilingual(Path disc) throws IOException {
-		TagForce3Data.Catalog[] catalogs = new TagForce3Data.Catalog[2];
+	/**
+	 * The five card archives of the disc (17,765 entries): same ids and card values in every language,
+	 * complete texts without broken characters or unresolved references, the HD art index covers every
+	 * card, the French/Italian/Spanish terms are the game's own (DLG_Text), and a damaged archive is refused.
+	 */
+	private static void fiveLanguages(Path disc) throws IOException {
+		var catalogs = new java.util.EnumMap<TagForce3Data.Language, TagForce3Data.Catalog>(TagForce3Data.Language.class);
+		Path artIndex = disc.resolve("cardj_a.index");
+		TagForce3Data.ArtIndex art = Files.isReadable(artIndex) ? new TagForce3Data.ArtIndex(Files.readAllBytes(artIndex)) : null;
+		int entries = 0;
 		for (var language : TagForce3Data.Language.values()) {
 			byte[] bytes = Files.readAllBytes(disc.resolve(language.archive));
+			check(bytes.length == language.size, language + " Archivgröße");
 			TagForce3Profile.checkHash(bytes, language.hash);
+			long start = System.nanoTime();
 			var catalog = new TagForce3Data.Catalog(bytes, language);
-			int[] ids = catalog.ids();
-			check(ids.length == 3553 && Arrays.stream(ids).mapToObj(catalog::card)
-				.allMatch(c -> !c.name.isBlank() && !c.description.isBlank()), language + " vollständiger Kartenkatalog");
-			catalogs[language.ordinal()] = catalog;
+			int longest = 0, longestId = 0, longestName = 0;
+			for (int id : catalog.ids()) {
+				var card = catalog.card(id);
+				entries++;
+				check(!card.name.isBlank() && !card.description.isBlank() && !card.type.isBlank(), language + " vollständige Karte");
+				// Spells and traps have no attribute; three tokens (3911, 3913, 3927) have neither attribute nor race.
+				check(card.monster ? card.attributeCode == 0 || !card.attribute.isEmpty() : card.attribute.isEmpty(),
+					language + " Attribut nur bei Monstern");
+				check(clean(card.name) && clean(card.description), language + " Zeichen und Verweise " + id);
+				if (card.description.length() > longest) {
+					longest = card.description.length();
+					longestId = id;
+				}
+				longestName = Math.max(longestName, card.name.length());
+			}
+			long ms = (System.nanoTime() - start) / 1_000_000;
+			check(catalog.ids().length == 3553, language + " 3.553 Karten");
+			if (art != null) art.checkCoverage(catalog);
+			System.out.println(language + ": 3553 Karten in " + ms + " ms, längster Text " + longest + " Zeichen (Karte " + longestId
+				+ "), längster Name " + longestName + " Zeichen" + (art != null ? ", HD-Index vollständig" : ""));
+			catalogs.put(language, catalog);
+			terms(language, bytes, catalog);
+			damaged(language, bytes);
 		}
-		check(Arrays.equals(catalogs[0].ids(), catalogs[1].ids()), "Identische IDs in deutscher und englischer ISO-Tabelle");
-		check(catalogs[0].card(4007).name.equals("Blue-Eyes White Dragon") &&
-			catalogs[1].card(4007).name.equals("Blauäugiger w. Drache"), "Sprachabhängige ISO-Titel");
+		check(entries == 17765, "17.765 Karteneinträge in fünf Archiven");
+		var en = catalogs.get(TagForce3Data.Language.EN);
+		for (var catalog : catalogs.values()) {
+			check(Arrays.equals(en.ids(), catalog.ids()), "Identische Karten-IDs in allen Sprachen");
+			for (int id : en.ids()) {
+				var a = en.card(id);
+				var b = catalog.card(id);
+				check(a.attack == b.attack && a.defense == b.defense && a.level == b.level && a.category == b.category
+					&& a.attributeCode == b.attributeCode, "Gleiche Kartenwerte in allen Sprachen");
+			}
+		}
+		check(catalogs.get(TagForce3Data.Language.EN).card(4007).name.equals("Blue-Eyes White Dragon")
+			&& catalogs.get(TagForce3Data.Language.DE).card(4007).name.equals("Blauäugiger w. Drache")
+			&& catalogs.get(TagForce3Data.Language.FR).card(4007).name.equals("Dragon Blanc aux Yeux Bleus")
+			&& catalogs.get(TagForce3Data.Language.IT).card(4007).name.equals("Drago Bianco Occhi Blu")
+			&& catalogs.get(TagForce3Data.Language.ES).card(4007).name.equals("Dragón Blanco de Ojos Azules"), "Sprachabhängige Titel");
+		// Italian lab duel (.local/probe/lang-save, game language Italian): what the game shows for cards 6192 and 6458.
+		var spy = catalogs.get(TagForce3Data.Language.IT).card(6192);
+		check(spy.name.equals("Esperto di Spionaggio Tattico") && spy.type.equals("Guerriero / Effetto") && spy.attribute.equals("TERRA")
+			&& spy.level == 3 && spy.attack == 1300 && spy.defense == 1200, "Italienisch wie im Spiel: Esperto di Spionaggio Tattico");
+		var sword = catalogs.get(TagForce3Data.Language.IT).card(6458);
+		check(sword.name.equals("Spada Divina - Lama della Fenice") && sword.type.equals("Magia / Equipaggiamento"),
+			"Italienisch wie im Spiel: Spada Divina - Lama della Fenice");
+		// French, Spanish and English lab duels (same session, game language switched in the game's menu).
+		var exiled = catalogs.get(TagForce3Data.Language.FR).card(5323);
+		check(exiled.name.equals("La Troupe Exilée") && exiled.type.equals("Guerrier / Effet") && exiled.attribute.equals("TERRE")
+			&& exiled.attack == 1000 && exiled.defense == 1000, "Französisch wie im Spiel: La Troupe Exilée");
+		check(catalogs.get(TagForce3Data.Language.FR).card(4692).name.equals("Ruines Étendues"), "Französisch wie im Spiel: Ruines Étendues");
+		var force = catalogs.get(TagForce3Data.Language.ES).card(5323);
+		check(force.name.equals("Fuerza Exiliada") && force.type.equals("Guerrero / Efecto") && force.attribute.equals("TIERRA"),
+			"Spanisch wie im Spiel: Fuerza Exiliada");
+		check(catalogs.get(TagForce3Data.Language.ES).card(4692).name.equals("Ruina Generalizada"), "Spanisch wie im Spiel: Ruina Generalizada");
+		var ninja = catalogs.get(TagForce3Data.Language.EN).card(5816);
+		check(ninja.name.equals("Crimson Ninja") && ninja.type.equals("Warrior / Effect Monster") && ninja.level == 1
+			&& ninja.attack == 300 && ninja.defense == 300, "Englisch wie im Spiel: Crimson Ninja");
+		check(catalogs.get(TagForce3Data.Language.EN).card(5327).name.equals("The A. Forces")
+			&& catalogs.get(TagForce3Data.Language.EN).card(5327).type.equals("Continuous Spell"), "Englisch wie im Spiel: The A. Forces");
+		check(catalogs.get(TagForce3Data.Language.FR).card(4007).type.equals("Dragon / Normal")
+			&& catalogs.get(TagForce3Data.Language.ES).card(4007).attribute.equals("LUZ"), "Französischer Typ, spanisches Attribut");
+	}
+
+	/** No replacement or control characters, private-use glyphs or unresolved $d/$m/$R references. */
+	private static boolean clean(String text) {
+		for (char c : text.toCharArray()) {
+			if (c == '\uFFFD' || (c < 32 && c != '\n') || (c >= 0xE000 && c < 0xF900)) return false;
+		}
+		return !text.contains("$");
+	}
+
+	/**
+	 * French, Italian and Spanish terms against the archive's own DLG_Text: races 501-522, attributes
+	 * 531-537 exactly; every part of a kind name is a game word (spell/trap 523/524/540/541, monster
+	 * kinds 551-563, spell and trap kinds 571-577); "Normal" appears in the card texts after the word for monster.
+	 */
+	private static void terms(TagForce3Data.Language language, byte[] archive, TagForce3Data.Catalog catalog) {
+		if (language == TagForce3Data.Language.EN || language == TagForce3Data.Language.DE) return;
+		String[] dlg = dlg(archive, language);
+		for (int race = 1; race <= 22; race++) {
+			check(TagForce3Terms.race(language, race).equals(dlg[500 + race]), language + " Monstertyp " + race + " wie im Spiel");
+		}
+		for (int attribute = 1; attribute <= 7; attribute++) {
+			check(TagForce3Terms.attribute(language, attribute).equals(dlg[530 + attribute]), language + " Attribut " + attribute + " wie im Spiel");
+		}
+		var words = new java.util.HashSet<String>();
+		for (int i : new int[] {523, 524, 540, 541, 571, 572, 573, 574, 575, 576, 577}) words.add(dlg[i].toLowerCase(java.util.Locale.ROOT));
+		for (int i = 551; i <= 563; i++) for (String part : dlg[i].split("/")) if (!part.isEmpty()) words.add(part.toLowerCase(java.util.Locale.ROOT));
+		for (int kind = 2; kind < TagForce3Terms.kinds(); kind++) {
+			String name = TagForce3Terms.kind(language, kind);
+			for (String part : name.isEmpty() ? new String[0] : name.split(" / ")) {
+				check(words.contains(part.toLowerCase(java.util.Locale.ROOT)), language + " Kartenart „" + part + "“ aus dem Spiel");
+			}
+		}
+		String normal = TagForce3Terms.kind(language, 0) + " " + TagForce3Terms.kind(language, 1);
+		int uses = 0;
+		for (int id : catalog.ids()) if (catalog.card(id).description.contains(normal)) uses++;
+		check(uses >= 50, language + " „" + normal + "“ in den Kartentexten");
+		for (int id : catalog.ids()) {
+			var card = catalog.card(id);
+			if (card.monster && card.type.equals(TagForce3Terms.race(language, 22))) continue;
+			check(!card.type.startsWith(" / ") && !card.type.endsWith(" / "), language + " Typzeile vollständig");
+		}
+	}
+
+	/** DLG_Text of a card archive (EHP member list, u32 offsets in DLG_Indx, UTF-16LE strings). */
+	private static String[] dlg(byte[] archive, TagForce3Data.Language language) {
+		ByteBuffer b = ByteBuffer.wrap(archive).order(ByteOrder.LITTLE_ENDIAN);
+		Map<String, int[]> members = new HashMap<>();
+		for (int i = 0; i < b.getInt(12); i++) {
+			int name = b.getInt(16 + i * 8), offset = b.getInt(20 + i * 8), end = name;
+			while (archive[end] != 0) end++;
+			members.put(new String(archive, name, end - name, StandardCharsets.US_ASCII), new int[] {offset, b.getInt(end + 1)});
+		}
+		int[] index = members.get("DLG_Indx_" + language.suffix + ".bin"), text = members.get("DLG_Text_" + language.suffix + ".bin");
+		String[] result = new String[index[1] / 4];
+		for (int i = 0; i < result.length; i++) {
+			int at = text[0] + b.getInt(index[0] + i * 4);
+			StringBuilder value = new StringBuilder();
+			for (char c; (c = b.getChar(at)) != 0; at += 2) value.append(c);
+			result[i] = value.toString();
+		}
+		return result;
+	}
+
+	/** A changed, cut or incomplete archive never gives a catalog (the app then shows English). */
+	private static void damaged(TagForce3Data.Language language, byte[] archive) {
+		byte[] changed = archive.clone();
+		changed[changed.length / 2] ^= 1;
+		failure(() -> TagForce3Profile.checkHash(changed, language.hash), language + " geändertes Archiv: Prüfsumme");
+		failure(() -> new TagForce3Data.Catalog(Arrays.copyOf(archive, archive.length / 2), language), language + " abgeschnittenes Archiv");
+		byte[] header = archive.clone();
+		header[0] = 0;
+		failure(() -> new TagForce3Data.Catalog(header, language), language + " zerstörter Archivkopf");
+		var other = language == TagForce3Data.Language.EN ? TagForce3Data.Language.DE : TagForce3Data.Language.EN;
+		failure(() -> new TagForce3Data.Catalog(archive, other), language + " Archiv mit falscher Sprache");
+		java.util.Random random = new java.util.Random(language.ordinal());
+		int parsed = 0, refused = 0;
+		for (int round = 0; round < 200; round++) {
+			byte[] copy = archive.clone();
+			for (int e = 0; e < 4; e++) copy[random.nextInt(copy.length)] ^= (byte)(1 << random.nextInt(8));
+			try {
+				var catalog = new TagForce3Data.Catalog(copy, language);
+				for (int id : catalog.ids()) catalog.card(id);
+				parsed++;
+			} catch (IllegalArgumentException | IndexOutOfBoundsException expected) {
+				refused++;
+			}
+		}
+		check(parsed + refused == 200, language + " beschädigte Archive ohne unerwartete Ausnahme");
 	}
 
 	private static byte[] catalogFixture() {

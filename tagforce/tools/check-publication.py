@@ -106,8 +106,9 @@ def main():
                 if not word or word.startswith('#'):
                     continue
                 # Whole words; a word with capitals matches only that exact spelling, not its upper-case form.
+                # Word characters include accented letters, so a short word is no part of "Piège" or "Città".
                 flags = 0 if word != word.lower() else re.IGNORECASE
-                words.append(re.compile(r'(?<![A-Za-z0-9])' + re.escape(word) + r'(?![A-Za-z0-9])', flags))
+                words.append(re.compile(r'(?<![^\W_])' + re.escape(word) + r'(?![^\W_])', flags))
 
     def text_findings(path, text):
         for name, pattern in TEXT_PATTERNS:

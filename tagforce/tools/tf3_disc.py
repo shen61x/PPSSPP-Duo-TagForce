@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SECTOR = 2048
 SFO = 'PSP_GAME/PARAM.SFO'
 BOOT = 'PSP_GAME/SYSDIR/BOOT.BIN'
-CARDS = tuple(f'PSP_GAME/USRDIR/duelsys/cardinfo_{language}.ehp' for language in ('ger', 'eng'))
+CARDS = tuple(f'PSP_GAME/USRDIR/duelsys/cardinfo_{language}.ehp' for language in ('ger', 'eng', 'fra', 'ita', 'spa'))
 HD = 'PSP_GAME/USRDIR/card/cardj_a.cip'
 MODULES = ('rel_duel_draw.prx', 'rel_duel_eng.prx', 'rel_duel_mgr.prx', 'rel_shop.prx')
 # Result banners (duel_win10/lose10/draw10.ehf) per game language, for `tf3_wide.py check`.
@@ -153,6 +153,8 @@ def main():
                 (output / Path(path).name).write_bytes(data)
         if args.stage:
             (output / 'hd-extent.txt').write_text(f'{hd.position} {hd.length}\n', encoding='ascii')
+            # Index of the HD archive (TagForce3Data.ART_INDEX_SIZE bytes, no pictures) for the host tests.
+            (output / 'cardj_a.index').write_bytes(disc.read(hd.position, 0x88B0))
 
 
 if __name__ == '__main__':

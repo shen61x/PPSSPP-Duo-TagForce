@@ -35,12 +35,15 @@ if [[ $# -ge 1 && -r "$1/include/jni.h" ]]; then
 fi
 # Cocoon platform file against the manifest and the Duo package (static).
 python3 "$project/tests/test-cocoon.py"
+# UI texts: the same keys, plural forms and format arguments in all five languages (en, de, fr, it, es).
+python3 "$project/tools/tf3_strings.py" check "$project/emulator/android/res"
+PYTHONPYCACHEPREFIX="$work/pycache" python3 "$project/tests/test-strings.py" 2>&1 | tail -1
 g++ -std=c++17 -Wall -Wextra -I "$project/emulator" "$project/tests/DuoCropTest.cpp" -o "$work/duocrop"
 "$work/duocrop" "${traces[@]}"
 g++ -std=c++17 -Wall -Wextra -I "$project/emulator" "$project/tests/DuoPatchTest.cpp" -o "$work/duopatch"
 "$work/duopatch"
 PYTHONPYCACHEPREFIX="$work/pycache" python3 -m py_compile "$project/tools/tf3_disc.py" "$project/tools/tf3_ram.py" "$project/tools/runtime_probe.py" "$project/tools/tf3_trace.py" "$project/tools/tf3_crop_replay.py" "$project/tools/duo_field_preview.py"
-PYTHONPYCACHEPREFIX="$work/pycache" python3 -m py_compile "$project/tools/tf3_wide.py" "$project/tools/tf3_ge.py" "$project/tools/tf3_gelist.py"
+PYTHONPYCACHEPREFIX="$work/pycache" python3 -m py_compile "$project/tools/tf3_wide.py" "$project/tools/tf3_ge.py" "$project/tools/tf3_gelist.py" "$project/tools/tf3_strings.py"
 # 16:9 table: every site matches rel_duel_draw.prx and TagForce3Profile holds exactly the tool's table.
 draw="$project/.local/disc/rel_duel_draw.prx"
 if [[ -r $draw ]]; then

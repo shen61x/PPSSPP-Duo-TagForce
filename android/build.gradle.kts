@@ -58,12 +58,20 @@ val gitVersionCode =
 		commitsSinceTag
 
 // PPSSPP Duo version. Bump both for every release.
-val duoVersionName = "0.4.0"
-val duoVersionCode = 14
+val duoVersionName = "0.5.0"
+val duoVersionCode = 15
 // Upstream PPSSPP version we're based on (Duo's own tags are "duo-v*", so they don't interfere).
 val duoUpstreamVersion = "Duo 0.13.0 / PPSSPP d5e4a819"
 val tagforceSourceId = providers.gradleProperty("tagforceSourceId").orElse("local").get()
 val tagforceMetadataDir = providers.gradleProperty("tagforceMetadataDir").orNull
+// Updater test builds only (tools/build-fedora.sh --updater-test VERSION CODE): own package and label,
+// own version, and the local release feed of duo/updatetest/src. Release builds never set these.
+val tagforceUpdaterTest = providers.gradleProperty("tagforceUpdaterTest").orNull == "true"
+val tagforceTestVersionName = providers.gradleProperty("tagforceTestVersionName").orNull
+val tagforceTestVersionCode = providers.gradleProperty("tagforceTestVersionCode").orNull?.toInt()
+if (tagforceUpdaterTest && (tagforceTestVersionName == null || tagforceTestVersionCode == null)) {
+	throw GradleException("tagforceUpdaterTest needs tagforceTestVersionName and tagforceTestVersionCode")
+}
 
 dependencies {
 	// 1.6.1 is the newest version we can use that won't complain about minSdk version,
@@ -201,6 +209,9 @@ android {
 			res.directories.add("duo/res")
 			manifest.srcFile("duo/AndroidManifest.xml")
 			java.directories.add("duo/src")
+			if (tagforceUpdaterTest) {
+				java.directories.add("duo/updatetest/src")
+			}
 			if (tagforceMetadataDir != null) {
 				assets.directories.add(tagforceMetadataDir)
 			}
@@ -210,12 +221,13 @@ android {
 		create("duo") {
 			isDefault = true
 			// Separate package so it installs side by side with regular PPSSPP.
-			applicationId = "org.tagforceduo.android"
+			applicationId = if (tagforceUpdaterTest) "org.tagforceduo.android.updatetest" else "org.tagforceduo.android"
 			minSdk = 26
 			dimension = "variant"
 			// Duo has its own version, independent of the upstream git tags.
-			versionCode = duoVersionCode
-			versionName = "$duoVersionName ($duoUpstreamVersion / $tagforceSourceId)"
+			versionCode = if (tagforceUpdaterTest) tagforceTestVersionCode else duoVersionCode
+			versionName = "${if (tagforceUpdaterTest) tagforceTestVersionName else duoVersionName} ($duoUpstreamVersion / $tagforceSourceId)"
+			manifestPlaceholders["tagforceAppLabel"] = if (tagforceUpdaterTest) "PPSSPP-Duo Updatertest" else "@string/app_name"
 			externalNativeBuild {
 				cmake {
 					arguments.addAll(listOf(

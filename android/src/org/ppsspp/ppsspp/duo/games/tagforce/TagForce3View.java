@@ -251,6 +251,10 @@ final class TagForce3View extends FrameLayout {
 		hub.version(version);
 	}
 
+	void hubUpdate(String notice) {
+		hub.update(notice);
+	}
+
 	/** A page covers everything; outside duels the start screen replaces the card sheet. */
 	private void layoutScreens() {
 		boolean page = pages.getVisibility() == VISIBLE;

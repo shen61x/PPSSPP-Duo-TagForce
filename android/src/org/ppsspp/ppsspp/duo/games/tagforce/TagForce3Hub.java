@@ -37,6 +37,7 @@ final class TagForce3Hub extends LinearLayout {
 	private final TextView title, status, speed;
 	private final CardPanel card;
 	private final View[] buttons;
+	private String version = "", notice = "";
 
 	/** settings: tab 0..3; decks: area 0..3 or -1 for the area shown last. */
 	TagForce3Hub(Context c, IntConsumer settings, IntConsumer decks) {
@@ -49,6 +50,10 @@ final class TagForce3Hub extends LinearLayout {
 		head.setGravity(Gravity.CENTER_VERTICAL);
 		title = label(c, 20, TEXT, true);
 		title.setSingleLine(true);
+		title.setEllipsize(TextUtils.TruncateAt.END);
+		// A found update (TagForce3Updater, automatic check) shows quietly after the version; it opens Settings → System.
+		title.setOnClickListener(v -> { if (!notice.isEmpty()) settings.accept(3); });
+		title.setClickable(false);
 		head.addView(title, new LayoutParams(0, -2, 1));
 		status = label(c, 14, TYPE, true);
 		status.setGravity(Gravity.CENTER_VERTICAL | Gravity.END);
@@ -158,8 +163,27 @@ final class TagForce3Hub extends LinearLayout {
 	}
 
 	void version(String version) {
-		String text = getContext().getString(R.string.tagforce_hub_title, version);
-		if (!text.contentEquals(title.getText())) title.setText(text);
+		this.version = version;
+		showTitle();
+	}
+
+	/** "Update 0.5.1" after the version in gold, or "" for none. */
+	void update(String notice) {
+		if (notice.equals(this.notice)) return;
+		this.notice = notice;
+		showTitle();
+	}
+
+	private void showTitle() {
+		android.text.SpannableStringBuilder text = new android.text.SpannableStringBuilder(getContext().getString(R.string.tagforce_hub_title, version));
+		if (!notice.isEmpty()) {
+			int start = text.length();
+			text.append("  · ").append(notice);
+			text.setSpan(new android.text.style.ForegroundColorSpan(GOLD), start, text.length(), 0);
+		}
+		if (!text.toString().contentEquals(title.getText())) title.setText(text);
+		title.setClickable(!notice.isEmpty());
+		title.setContentDescription(text.toString());
 	}
 
 	/** Ready: verified disc and catalog. Otherwise the status says why and the buttons stay off. */

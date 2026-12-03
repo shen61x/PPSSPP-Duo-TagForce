@@ -128,7 +128,7 @@ final class TagForce3Icons {
 	enum Shape {
 		SETTINGS, DISPLAY, DUEL, FIELD, TEXT, FPS, SPEED, DRAW, ANIMATION, EFFECTS, MESSAGE,
 		CONFIRM, PLACEMENT, DESTINY, DP, FRIEND, CARDS, BOOSTER, BANLIST, SAVE, RESET, INFO, CLOSE,
-		DECKS, WAND, SEARCH, GRID, LIST, STAR, STAR_FILLED, PERSON, GROUP, MY_DECK, BACK, FILTER, LANGUAGE
+		DECKS, WAND, SEARCH, GRID, LIST, STAR, STAR_FILLED, PERSON, GROUP, MY_DECK, BACK, FILTER, LANGUAGE, UPDATE
 	}
 
 	static final class Glyph extends View {
@@ -295,6 +295,15 @@ final class TagForce3Icons {
 					seg(canvas, u, 4.5f, 16.5f, 19.5f, 16.5f);
 					oval.set(8 * u, 2.5f * u, 16 * u, 21.5f * u);
 					canvas.drawOval(oval, line);
+				}
+				case UPDATE -> {
+					// Download: arrow into a tray (the updater, same strokes as SAVE and RESET).
+					seg(canvas, u, 12, 3.5f, 12, 15);
+					seg(canvas, u, 7.5f, 10.5f, 12, 15);
+					seg(canvas, u, 16.5f, 10.5f, 12, 15);
+					seg(canvas, u, 4, 15.5f, 4, 20);
+					seg(canvas, u, 4, 20, 20, 20);
+					seg(canvas, u, 20, 20, 20, 15.5f);
 				}
 				case INFO -> {
 					circle(canvas, u, 12, 12, 9.5f);

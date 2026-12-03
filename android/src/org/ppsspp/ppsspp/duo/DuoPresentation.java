@@ -54,6 +54,9 @@ final class DuoPresentation extends Presentation implements DuoModContext {
 	interface Listener {
 		// The user changed something that affects which display we're on (or whether we're shown at all).
 		void onDisplayConfigChanged();
+
+		// A mod asked to close the emulator (DuoModContext.exitApp).
+		void onExitRequested();
 	}
 
 	private final Context inputContext;
@@ -772,6 +775,11 @@ final class DuoPresentation extends Presentation implements DuoModContext {
 		if (view != null && settings.getHaptics()) {
 			view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
 		}
+	}
+
+	@Override
+	public void exitApp() {
+		handler.post(listener::onExitRequested);
 	}
 
 	@Override

@@ -287,6 +287,22 @@ public final class MyMod extends DuoMod {
   TagForce-Duo builds use PPSSPP's original launcher icons (android/normal/res) and start a game passed by
   ACTION_VIEW with `--pause-menu-exit`, so leaving from the pause menu returns to the frontend (Cocoon
   custom player: `org.tagforceduo.android/org.ppsspp.ppsspp.PpssppActivity`, `game: uri`).
+  APK updater (0.5.0, Settings → System, `TagForce3Updater`; rules and transport without Android in
+  `TagForce3Update` / `TagForce3Download`): GitHub's `/repos/shen61x/PPSSPP-Duo-TagForce/releases/latest`
+  over HTTPS (no token; redirects followed by hand, only to github.com and its asset hosts; 15 s / 20 s
+  time-outs; 403/429 rate limits), stable releases with tag `tagforce-vX.Y.Z` only, assets
+  `TagForce-Duo-X.Y.Z-arm64.apk` and `.sha256` under that tag's download path. The APK is streamed into
+  the app's files folder (`tagforce-update/`) with its SHA-256 checked against the checksum file and
+  GitHub's asset digest, then read with `PackageManager.getPackageArchiveInfo`: same package, same
+  signing certificates as the installed app, higher versionCode, versionName of the release, minSdk,
+  arm64 libraries. Installation through a `PackageInstaller` session (bytes hashed again while written,
+  `USER_ACTION_REQUIRED`), Android asks the player; refused during duels and while a PSP utility dialog
+  runs (status field `utilityDialog` = `__UtilityDialogActive()`); the emulator closes through
+  `DuoModContext.exitApp()` (PPSSPP's own "finish") right after Android's dialog appears. Automatic check
+  (off by default): once a day at start, outside duels; a found version shows after the main menu
+  title. Permissions INTERNET and REQUEST_INSTALL_PACKAGES only; PPSSPP's own version check stays off.
+  Updater test builds (`tagforceUpdaterTest`, package `org.tagforceduo.android.updatetest`) add
+  `duo/updatetest/src/…/TagForce3UpdateTestFeed`, which answers the same addresses from local files.
 - **Screen off**: black, tab bar hidden.
 - **Diagnostics**: raw status, display info, memory dump.
 

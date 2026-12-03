@@ -26,6 +26,7 @@ public final class DuoStatus {
 	public final float actualFps;
 	public final boolean fastForward;
 	public final boolean networking;  // WLAN enabled for the running game (network play possible).
+	public final boolean utilityDialog;  // A PSP utility dialog or savedata I/O runs (the game saves or loads).
 	public final int fpsLimit;  // 0 = normal, 1 = custom 1, 2 = custom 2, ...
 	public final int slot;
 	public final int slotCount;
@@ -49,6 +50,7 @@ public final class DuoStatus {
 		actualFps = 0;
 		fastForward = false;
 		networking = false;
+		utilityDialog = false;
 		fpsLimit = 0;
 		slot = 0;
 		slotCount = 0;
@@ -73,6 +75,7 @@ public final class DuoStatus {
 		actualFps = (float)o.optDouble("actualFps", 0);
 		fastForward = o.optBoolean("fastForward");
 		networking = o.optBoolean("networking");
+		utilityDialog = o.optBoolean("utilityDialog");
 		fpsLimit = o.optInt("fpsLimit");
 		slot = o.optInt("slot");
 		slotCount = o.optInt("slotCount");

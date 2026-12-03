@@ -709,6 +709,8 @@ public class PpssppActivity extends AppCompatActivity implements SensorEventList
 
 		// Needs the config, so after Initialize().
 		duoManager = new org.ppsspp.ppsspp.duo.DuoManager(this);
+		// TagForce-Duo updater: closes the emulator like PPSSPP's own "Exit" before Android's install dialog.
+		duoManager.setExitHandler(() -> processCommand("finish", ""));
 
 		// OK, config should be initialized, we can query for screen rotation.
 		updateScreenRotation("onCreate");
@@ -1495,6 +1497,12 @@ public class PpssppActivity extends AppCompatActivity implements SensorEventList
 		}
 	}
 
+	// TagForce-Duo: the release package, or the separate package of an updater test build (same behaviour).
+	private boolean isTagForcePackage() {
+		String name = getPackageName();
+		return "org.tagforceduo.android".equals(name) || "org.tagforceduo.android.updatetest".equals(name);
+	}
+
 	public boolean processCommand(String command, String params) {
 		SurfaceView surfView = javaGL ? mGLSurfaceView : mSurfaceView;
 		if (command.equals("launchBrowser")) {
@@ -1560,7 +1568,7 @@ public class PpssppActivity extends AppCompatActivity implements SensorEventList
 				return false;
 			}
 		} else if (command.equals("tagforce_savedata")) {
-			if ("org.tagforceduo.android".equals(getPackageName())) {
+			if (isTagForcePackage()) {
 				Intent transfer = new Intent().setClassName(this, "org.ppsspp.ppsspp.savedata.TagForceSaveActivity");
 				transfer.putExtra("tagforce_language", params);
 				try {
@@ -1604,7 +1612,7 @@ public class PpssppActivity extends AppCompatActivity implements SensorEventList
 				Log.i(TAG, "browse_folder request ID: " + requestId);
 				Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
 				intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-				if (!"org.tagforceduo.android".equals(getPackageName())) {
+				if (!isTagForcePackage()) {
 					intent.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
 				}
 				intent.addFlags(Intent.FLAG_GRANT_PREFIX_URI_PERMISSION);

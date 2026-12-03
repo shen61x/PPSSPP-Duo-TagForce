@@ -1,7 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
-    <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
+    <!-- INTERNET only for the TagForce-Duo updater (GitHub releases of the project, HTTPS); PPSSPP's own
+         version check is off in this build (Config::CheckForUpdate, TAGFORCE_DUO). -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Hands a downloaded, verified update to Android's package installer; Android asks the player. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" tools:node="remove" />
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" tools:node="remove" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" tools:node="remove" />
@@ -13,9 +17,13 @@
     <uses-permission-sdk-23 android:name="android.permission.ACCESS_FINE_LOCATION" tools:node="remove" />
     <uses-permission-sdk-23 android:name="android.permission.TRANSMIT_IR" tools:node="remove" />
     <application android:allowBackup="false"
-        tools:replace="android:allowBackup"
+        android:label="${tagforceAppLabel}"
+        tools:replace="android:allowBackup,android:label"
         tools:remove="android:requestLegacyExternalStorage,android:preserveLegacyExternalStorage">
         <receiver android:name=".AchievementsHostOverrideReceiver" tools:node="remove" />
+        <!-- Answers of the package installer for the updater's session; reached only through its PendingIntent. -->
+        <receiver android:name=".duo.games.tagforce.TagForce3UpdateReceiver"
+            android:exported="false" />
         <activity android:name=".savedata.TagForceSaveActivity"
             android:exported="false"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden" />

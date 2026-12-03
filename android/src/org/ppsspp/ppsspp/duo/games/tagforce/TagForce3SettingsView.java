@@ -85,6 +85,17 @@ final class TagForce3SettingsView extends LinearLayout {
 		void setFastBoosters(boolean on);
 		void resetSettings();
 		String versionInfo();
+		/** Updater (TagForce3Updater): installed and available version, state text, release notes, actions. */
+		String updateVersions();
+		String updateMessage();
+		String updateNotes();
+		/** TagForce3Updater.CHECK … ALLOW for the current state. */
+		int updateActions();
+		/** False during a duel: no check, download or installation then. */
+		boolean updateAllowed();
+		void updateAction(int action);
+		boolean autoUpdate();
+		void setAutoUpdate(boolean on);
 	}
 
 	private enum Tab {
@@ -319,6 +330,90 @@ final class TagForce3SettingsView extends LinearLayout {
 		refreshers.add(() -> {
 			String text = features.versionInfo();
 			if (!text.contentEquals(value.getText())) value.setText(text);
+		});
+		updater();
+		toggle(Shape.UPDATE, R.string.tagforce_update_auto, R.string.tagforce_update_auto_help, features::autoUpdate,
+			features::setAutoUpdate, () -> true);
+	}
+
+	/**
+	 * The updater in one row: versions, state (progress in percent while downloading), the buttons that fit
+	 * the state, and the release notes below on request. Installing needs a second tap within four seconds,
+	 * after the reminder to save in the game.
+	 */
+	private void updater() {
+		Context c = getContext();
+		Row row = new Row(Shape.UPDATE, R.string.tagforce_update, R.string.tagforce_update_help, true);
+		TextView versions = label(c, 14, TEXT, false);
+		row.control.setOrientation(VERTICAL);
+		row.control.setGravity(Gravity.START);
+		row.control.addView(versions, new LayoutParams(-1, -2));
+		TextView message = label(c, 13, MUTED, false);
+		message.setLineSpacing(0, 1.1f);
+		message.setAccessibilityLiveRegion(ACCESSIBILITY_LIVE_REGION_POLITE);
+		LayoutParams messageParams = new LayoutParams(-1, -2);
+		messageParams.topMargin = dp(c, 2);
+		row.control.addView(message, messageParams);
+		LinearLayout buttons = row(c);
+		LayoutParams buttonsParams = new LayoutParams(-1, -2);
+		buttonsParams.topMargin = dp(c, 6);
+		row.control.addView(buttons, buttonsParams);
+		TextView notes = label(c, 13, TEXT, false);
+		notes.setLineSpacing(0, 1.1f);
+		notes.setVisibility(GONE);
+		LayoutParams notesParams = new LayoutParams(-1, -2);
+		notesParams.topMargin = dp(c, 6);
+		row.control.addView(notes, notesParams);
+		long[] armed = {0};
+		int[] bits = {TagForce3Updater.CHECK, TagForce3Updater.DOWNLOAD, TagForce3Updater.CANCEL, TagForce3Updater.INSTALL,
+			TagForce3Updater.ALLOW, TagForce3Updater.NOTES, TagForce3Updater.LATER};
+		int[] texts = {R.string.tagforce_update_check, R.string.tagforce_update_download, R.string.tagforce_cancel,
+			R.string.tagforce_update_install, R.string.tagforce_update_allow, R.string.tagforce_update_notes, R.string.tagforce_update_later};
+		TextView[] chips = new TextView[bits.length];
+		for (int i = 0; i < bits.length; i++) {
+			int bit = bits[i], text = texts[i];
+			TextView chip = chip(c, c.getString(text), () -> {});
+			chip.setSingleLine(true);
+			chip.setOnClickListener(v -> {
+				select(row);
+				if (bit == TagForce3Updater.NOTES) {
+					notes.setVisibility(notes.getVisibility() == VISIBLE ? GONE : VISIBLE);
+				} else if (bit == TagForce3Updater.INSTALL && SystemClock.uptimeMillis() - armed[0] > CONFIRM_MS) {
+					armed[0] = SystemClock.uptimeMillis();
+					chip.postDelayed(this::refresh, CONFIRM_MS + 50);
+				} else {
+					armed[0] = 0;
+					features.updateAction(bit);
+				}
+				refresh();
+			});
+			LayoutParams params = new LayoutParams(-2, dp(c, 40));
+			params.rightMargin = dp(c, 8);
+			buttons.addView(chip, params);
+			chips[i] = chip;
+		}
+		refreshers.add(() -> {
+			String installed = features.updateVersions();
+			if (!installed.contentEquals(versions.getText())) versions.setText(installed);
+			int actions = features.updateActions();
+			boolean allowed = features.updateAllowed();
+			boolean confirming = (actions & TagForce3Updater.INSTALL) != 0 && SystemClock.uptimeMillis() - armed[0] <= CONFIRM_MS;
+			String state = !allowed && (actions & (TagForce3Updater.CHECK | TagForce3Updater.DOWNLOAD | TagForce3Updater.INSTALL)) != 0
+				? c.getString(R.string.tagforce_update_duel) : confirming ? c.getString(R.string.tagforce_update_confirm) : features.updateMessage();
+			if (!state.contentEquals(message.getText())) message.setText(state);
+			String notesText = features.updateNotes();
+			if (!notesText.contentEquals(notes.getText())) notes.setText(notesText);
+			if ((actions & TagForce3Updater.NOTES) == 0) notes.setVisibility(GONE);
+			for (int i = 0; i < chips.length; i++) {
+				boolean shown = (actions & bits[i]) != 0;
+				chips[i].setVisibility(shown ? VISIBLE : GONE);
+				boolean needsCalm = bits[i] == TagForce3Updater.CHECK || bits[i] == TagForce3Updater.DOWNLOAD || bits[i] == TagForce3Updater.INSTALL;
+				chips[i].setEnabled(!needsCalm || allowed);
+				String label = c.getString(bits[i] == TagForce3Updater.INSTALL && confirming ? R.string.tagforce_confirm_short
+					: bits[i] == TagForce3Updater.NOTES && notes.getVisibility() == VISIBLE ? R.string.tagforce_update_notes_hide : texts[i]);
+				if (!label.contentEquals(chips[i].getText())) chips[i].setText(label);
+			}
+			buttons.setVisibility(actions == 0 ? GONE : VISIBLE);
 		});
 	}
 

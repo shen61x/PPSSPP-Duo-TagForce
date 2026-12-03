@@ -127,6 +127,7 @@ struct Status {
 	float actualFps = 0.0f;
 	bool fastForward = false;
 	bool networking = false;  // WLAN (ad hoc / infrastructure) enabled for the game.
+	bool utilityDialog = false;  // A PSP utility dialog or the savedata thread runs (the game saves or loads).
 	int fpsLimit = 0;
 	int slot = 0;
 	int slotCount = 0;
@@ -440,6 +441,7 @@ void UpdateStatus(double now) {
 		__DisplayGetFPS(&s.vps, &s.fps, &s.actualFps);
 		s.fastForward = PSP_CoreParameter().fastForward;
 		s.networking = g_Config.bEnableWlan;
+		s.utilityDialog = __UtilityDialogActive();
 		s.fpsLimit = (int)PSP_CoreParameter().fpsLimit;
 	}
 	s.slot = g_Config.iCurrentStateSlot;
@@ -1147,6 +1149,7 @@ JNIEXPORT jstring JNICALL Java_org_ppsspp_ppsspp_duo_DuoNative_nativeGetStatus(J
 		w.writeFloat("actualFps", s.actualFps);
 		w.writeBool("fastForward", s.fastForward);
 		w.writeBool("networking", s.networking);
+		w.writeBool("utilityDialog", s.utilityDialog);
 		w.writeInt("fpsLimit", s.fpsLimit);
 		w.writeInt("slot", s.slot);
 		w.writeInt("slotCount", s.slotCount);

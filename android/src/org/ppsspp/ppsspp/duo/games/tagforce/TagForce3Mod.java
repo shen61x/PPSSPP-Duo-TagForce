@@ -42,7 +42,7 @@ import org.ppsspp.ppsspp.duo.games.tagforce.TagForce3Read.Result;
 import org.ppsspp.ppsspp.duo.games.tagforce.TagForce3Read.Task;
 
 /** Duel companion with card information, settings and save functions for the verified European build. */
-public final class TagForce3Mod extends DuoMod implements TagForce3SettingsView.Features {
+public final class TagForce3Mod extends DuoMod implements TagForce3SettingsView.Features, TagForce3Updater.Listener {
 	private static final String TAG = "PPSSPPDuo";
 	private static final int IMAGE_CACHE_BYTES = 12 * 1024 * 1024;
 	private static final int THUMB_CACHE_BYTES = 6 * 1024 * 1024;
@@ -96,6 +96,9 @@ public final class TagForce3Mod extends DuoMod implements TagForce3SettingsView.
 	private long paceTime;
 	private int paceCounter;
 	private long resumeAfterFrame;
+	/** APK updater (Settings → System); one per process. inDuel and utilityDialog of the last status decide what it may do. */
+	private TagForce3Updater updater;
+	private boolean statusInDuel, statusUtilityDialog;
 
 	private interface DiscDecoder<T> { T decode(byte[] bytes); }
 
@@ -200,6 +203,11 @@ public final class TagForce3Mod extends DuoMod implements TagForce3SettingsView.
 		background = false;
 		resumeAfterFrame = -1;
 		worker = Executors.newSingleThreadExecutor(action -> new Thread(action, "TagForce3-CardReader"));
+		updater = TagForce3Updater.get(context.getContext());
+		updater.setListener(this);
+		updater.start();
+		statusInDuel = false;
+		statusUtilityDialog = false;
 		language = null;
 		gameLanguage = null;
 		reopenSettings = false;
@@ -208,6 +216,7 @@ public final class TagForce3Mod extends DuoMod implements TagForce3SettingsView.
 	}
 
 	@Override public void onDestroyView() {
+		if (updater != null) updater.setListener(null);
 		dropDeckAction();
 		ram = null;
 		settings = null;
@@ -256,6 +265,7 @@ public final class TagForce3Mod extends DuoMod implements TagForce3SettingsView.
 		Context c = TagForce3Localization.context(host.getContext(), language);
 		view = new TagForce3View(c, this::openSettings, this::openDecks, this::nextDuelSpeed, largeText());
 		view.hubVersion(appVersion().split(" ", 2)[0]);
+		view.hubUpdate(updater.notice(c));
 		view.speed(duelSpeed(), fps60() && TagForce3Profile.fps60Supported(duelSpeed()), 0);
 		container.removeAllViews();
 		container.addView(view, new FrameLayout.LayoutParams(-1, -1));
@@ -294,6 +304,8 @@ public final class TagForce3Mod extends DuoMod implements TagForce3SettingsView.
 		background = false;
 		if (host == null) return;
 		resumeAfterFrame = host.getStatus().frame;
+		// Back from Android's "Install unknown apps" page: the updater's buttons follow the permission.
+		refreshSettings();
 		if (ram != null) {
 			ram.verificationFailure = null;
 			ram.artFailedFor = 0;
@@ -333,6 +345,7 @@ public final class TagForce3Mod extends DuoMod implements TagForce3SettingsView.
 			return;
 		}
 		boolean paused = status.isPauseMenu() || status.stepping;
+		statusUtilityDialog = status.utilityDialog;
 		if (active.catalog() == null) {
 			// The game's language is known before any catalog is read, so the right one is read first.
 			if (disc.stage >= TagForce3Profile.COMMON_STAGES) {
@@ -369,6 +382,12 @@ public final class TagForce3Mod extends DuoMod implements TagForce3SettingsView.
 		}
 		byte[] duelFrame = host.readMemoryWatches(active.epoch, 0, TagForce3Profile.DUEL_WATCHES);
 		TagForce3Profile.Duel duel = active.tracker.observe(duelFrame);
+		if (statusInDuel != (duelFrame != null)) {
+			statusInDuel = duelFrame != null;
+			refreshSettings();
+		}
+		// Automatic update check (when switched on): once a day, outside duels, in the background.
+		if (!statusInDuel && !paused && status.isInGame()) updater.maybeAutoCheck(false);
 		boolean duelStarted = duel != null && !wasInDuel;
 		wasInDuel = duel != null;
 		if (duel != null && decks != null) {
@@ -677,7 +696,7 @@ public final class TagForce3Mod extends DuoMod implements TagForce3SettingsView.
 		for (String key : new String[] {TagForce3SettingsView.DUO_FIELD, TagForce3SettingsView.LARGE_TEXT,
 				TagForce3SettingsView.DUEL_SPEED, TagForce3SettingsView.FPS60, TagForce3SettingsView.DP_FACTOR,
 				TagForce3SettingsView.FRIEND_FACTOR, TagForce3SettingsView.FAST_BOOSTERS, TagForce3SettingsView.LIFT_BANLIST,
-				TagForce3SettingsView.LANGUAGE}) {
+				TagForce3SettingsView.LANGUAGE, TagForce3Updater.AUTO}) {
 			edit.remove(key);
 		}
 		edit.apply();
@@ -703,6 +722,40 @@ public final class TagForce3Mod extends DuoMod implements TagForce3SettingsView.
 		String decks = database != null ? c.getString(R.string.tagforce_version_db_ready, database.recipes.length)
 			: c.getString(R.string.tagforce_version_db_missing);
 		return c.getString(R.string.tagforce_version_value, app[0], build, TagForce3Profile.GAME_ID, TagForce3Profile.DISC_VERSION, decks);
+	}
+
+	// --- Updater (TagForce3Updater) ---
+
+	@Override public String updateVersions() { return view == null ? "" : updater.versions(view.getContext()); }
+	@Override public String updateMessage() { return view == null ? "" : updater.message(view.getContext()); }
+	@Override public String updateNotes() { return updater.notes(); }
+	@Override public int updateActions() { return updater.actions(); }
+	@Override public boolean updateAllowed() { return !statusInDuel; }
+	@Override public boolean autoUpdate() { return updater.auto(); }
+	@Override public void setAutoUpdate(boolean on) { updater.setAuto(on); }
+
+	@Override public void updateAction(int action) {
+		boolean calm = !statusInDuel;
+		switch (action) {
+			case TagForce3Updater.CHECK -> { if (calm) updater.check(); }
+			case TagForce3Updater.DOWNLOAD -> { if (calm) updater.download(); }
+			case TagForce3Updater.CANCEL -> updater.cancel();
+			case TagForce3Updater.INSTALL -> updater.install(statusInDuel, statusUtilityDialog);
+			case TagForce3Updater.LATER -> updater.dismiss();
+			case TagForce3Updater.ALLOW -> updater.openPermissionSettings();
+			default -> { }
+		}
+	}
+
+	@Override public void onUpdateChanged() {
+		refreshSettings();
+		if (view != null) view.hubUpdate(updater.notice(view.getContext()));
+	}
+
+	/** Android shows its installation dialog: the emulator closes like PPSSPP's own "Exit" (the game was saved before). */
+	@Override public void onCloseForInstall() {
+		Log.i(TAG, "Tag Force 3: closing the emulator for the update installation");
+		if (host != null) host.exitApp();
 	}
 
 	private String appVersion() {

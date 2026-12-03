@@ -125,6 +125,22 @@ public final class DuoManager implements DisplayManager.DisplayListener, DuoPres
 		scheduleRefresh(0);
 	}
 
+	// Set by PpssppActivity: the same path as PPSSPP's "Exit" (System_ExitApp -> "finish": shuttingDown,
+	// finish(), NativeApp.shutdown() in onDestroy).
+	private Runnable exitHandler;
+
+	public void setExitHandler(Runnable exitHandler) {
+		this.exitHandler = exitHandler;
+	}
+
+	@Override
+	public void onExitRequested() {
+		if (exitHandler != null && !activity.isFinishing()) {
+			Log.i(TAG, "Exit requested by the second-screen mod");
+			exitHandler.run();
+		}
+	}
+
 	@Override
 	public void onDisplayAdded(int displayId) {
 		failedDisplays.clear();

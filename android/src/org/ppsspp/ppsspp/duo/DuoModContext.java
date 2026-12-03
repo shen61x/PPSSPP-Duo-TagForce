@@ -22,6 +22,10 @@ public interface DuoModContext {
 	// Short haptic tick, if enabled in the settings.
 	void haptic(View view);
 
+	// Closes the emulator the way PPSSPP's own "Exit" does (the activity finishes, emulation shuts down).
+	// Used by the TagForce-Duo updater right before Android's installation dialog.
+	void exitApp();
+
 	// Hides or shows the host's tab bar. When hidden, a tap near the top edge or a swipe in from the
 	// middle of a side edge brings it back for a few seconds. In immersive mode (game mods only) the
 	// bar is hidden either way and only the swipe works.

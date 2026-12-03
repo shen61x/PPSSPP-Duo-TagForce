@@ -1,5 +1,7 @@
 # TagForce-Duo
 
+[![Join the TagForce-Duo Discord](https://img.shields.io/badge/Discord-Join%20the%20community-5865F2?logo=discord&logoColor=white)](https://discord.gg/vNsvQrNj6F)
+
 **A dual-screen companion for Yu-Gi-Oh! GX Tag Force 3 on Android handhelds**, built as an unofficial fork of [PPSSPP-Duo](https://github.com/mkaflowski/PPSSPP-Duo), which itself is based on the [PPSSPP](https://github.com/hrydgard/ppsspp) PSP emulator.
 
 The PSP game runs unchanged on the upper screen. The lower screen shows what the game knows but shows only small or not at all: the selected card with its full text and HD artwork from your own disc, both players' life points, turn and phase, a deck recipe browser and a set of optional game aids.
@@ -9,6 +11,15 @@ The PSP game runs unchanged on the upper screen. The lower screen shows what the
 > **No game files are included.** You need your own copy of the game (see [Supported game](#supported-game)). The app reads card art and text from that copy at runtime and stores nothing extra.
 
 Deutsche Fassung: [README.de.md](README.de.md)
+
+## Community & Support
+
+[Join the official TagForce-Duo Discord](https://discord.gg/vNsvQrNj6F) to get help in `#help` or talk with other players.
+
+- **Bug Reports** in `#bug-reports`. Include your TagForce-Duo version, device and steps to reproduce.
+- **Feature Requests** in `#feature-requests`. Describe the change and how you would use it.
+- **Translation Feedback** in `#translation-feedback`. Include the language, screen and text in question.
+- **Deck Sharing** in `#deck-sharing`. Share deck lists and discuss strategies.
 
 ## Screenshots
 

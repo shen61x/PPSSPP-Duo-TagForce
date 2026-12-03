@@ -56,7 +56,7 @@ Never use `--force`. If `git push` is rejected, fetch `origin` and look at what 
 ## 4. GitHub release
 
 1. On GitHub: Releases → Draft a new release → tag `tagforce-v<version>`, title `TagForce-Duo <version>`.
-2. Description: `tagforce/release/v<version>.md` (fill in the APK SHA-256).
+2. For future releases, use the [release notes template](release/TEMPLATE.md) to prepare `tagforce/release/v<version>.md`. Keep the official TagForce-Duo Discord link in **Community & Support**. Fill in the APK SHA-256 and use the completed notes as the description.
 3. Assets:
    - `TagForce-Duo-<version>-arm64.apk` (the device-tested file, unchanged)
    - `TagForce-Duo-<version>-arm64.apk.sha256` (`sha256sum TagForce-Duo-<version>-arm64.apk > TagForce-Duo-<version>-arm64.apk.sha256`)

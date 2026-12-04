@@ -2,6 +2,21 @@
 
 All versions are based on PPSSPP-Duo `duo-v0.13.0` (`341cf6d6`). "Device" means tested by the maintainer on the AYN Thor; "lab" means tested with the libretro core and copies of a test save.
 
+## 0.6.0 – automated (device test pending)
+
+**Tested**
+- Automated: all host tests of 0.5.0 (cards, game functions, saves, deck recipes, updater, Cocoon, crop, patches), interface texts in five languages, Android API type check with and without the new design, JNI names, reproducible source tree; the title-screen image is decoded by the app's own decoder from all five language archives of the disc.
+- Device: not yet tested on the AYN Thor.
+
+**Changed**
+- **GX design for the lower screen** outside duels and in the settings: chamfered metal frames with a gold-to-cyan rim, dark blue gradients, gold highlights, a fan of faint light rays and a gold glow behind the card stack. Same menus, buttons, texts and controls as before; nothing was added or removed.
+- **Main menu:** Jaden Yuki from the title screen of your own disc stands behind the deck recipes' card stack, softly faded into the panel; the card backs are your disc's original card backs as before. The image is read once per disc at runtime (`title_menu/title_menu_e.ehp`, 66,852 bytes), only in the main menu and never during a duel; without a readable disc the panel simply shows no portrait. Neither the image nor any other game graphic is part of the APK or this repository.
+- The four area buttons of the deck recipes card shrink long names to fit (for example "Personnages").
+- Version 0.6.0, versionCode 16.
+
+**Unchanged**
+- Game functions, game aids, deck functions, save handling, the updater, the upper screen and the duel view.
+
 ## 0.5.0 – device
 
 **Tested**

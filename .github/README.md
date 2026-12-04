@@ -45,6 +45,7 @@ Deutsche Fassung: [README.de.md](README.de.md)
 
 | Version | State |
 |---|---|
+| 0.6.0 | In preparation, not yet tested on the device: GX design for the lower screen (main menu with Jaden Yuki from your own disc's title screen, settings, deck recipes). |
 | **0.5.0** | Current release, tested on the AYN Thor: built-in updater (update from 0.4.0, GitHub check, downgrade protection, full update between two test versions). |
 | 0.4.0 | Previous release, tested on the AYN Thor (five European languages, Auto mode, kept language choice). |
 | 0.3.2 | Release with deck takeover and missing cards (lab-tested). |
@@ -83,6 +84,7 @@ All features below are implemented and were tested on the AYN Thor (with version
 
 **Lower screen outside duels**
 - Main menu with the version, a ready indicator, the deck recipes card and the settings tiles.
+- *GX design (0.6.0, not yet tested on the device)*: chamfered metal frames, dark blue gradients and gold highlights; in the main menu Jaden Yuki from the title screen of your own disc behind the card stack. Like the card backs, the image is read from your disc at runtime and is not part of the APK or this repository.
 - *Deck recipes*: the game's 462 recipes of 125 characters and the player, grouped by character or by type, attribute, strategy or card series, plus your own decks from the loaded save and favourites. Search (on-screen keyboard), filters, grid or list view, main/extra/side deck, monster/spell/trap counts, owned and missing cards, and the boosters with a fixed card list that contain a missing card.
 - Settings with tabs for display, duel (the game's own options such as auto draw, animations, message speed) and game aids.
 

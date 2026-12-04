@@ -106,6 +106,12 @@ Der ARM64-Libretro-Lauf auf PPSSPP `b00192d5` ergab für `modduel_draw` die Modu
 
 Der Begleiter zeigt ATK und DEF als gedruckte Kartenwerte. Er verarbeitet Karteninhalte nur aus der geöffneten ISO und braucht weder ein separates Kartenpaket noch einen Netzdienst. Die Spielgrafik, Musik, Soundeffekte und Eingabebelegung laufen auf den geerbten PPSSPP-Pfaden. Auf Android ist die App-Identität getrennt. Der Memory Stick bleibt app-privat, die Spieleauswahl nutzt lesende SAF-Freigaben, und die App bietet kein Löschen des ausgewählten Spiels an. Der Spielstand-Transfer kann In-Game-Saves im PPSSPP-ZIP-Format sichern oder als neuen Slot importieren. Der Nutzer hat 0.1.1 auf dem Thor gestartet. Die Phase-2-Änderungen werden auf dem Thor mit der signierten APK separat abgenommen.
 
+## GX-Design (0.6.0)
+
+Rein optische Überarbeitung des unteren Displays außerhalb von Duellen (Hauptmenü, Einstellungen, Deck-Rezepte), zentral in `TagForce3Gx`: Palette, abgeschrägte Rahmen (`chamfer`, `Frame`), Metallkanten, Zustandsdrawables, Scrollleisten. `TagForce3Gx.ENABLED = false` stellt das Aussehen von 0.5.0 her. Menüs, Texte, Bedienung, Spielfunktionen, Updater und oberes Display sind unverändert.
+
+**Porträt.** `TagForce3Mod.loadPortrait` liest nach dem Kartenrücken einmal je Disc 66.852 Byte ab Offset 1.145.328 aus `title_menu/title_menu_e.ehp` (`main_title00018.gim`, in allen fünf Spracharchiven gleich) und dekodiert sie mit `GimImage` zu 256 × 256. Gelesen wird nur lesend, nur im GX-Design, nur bei sichtbarem Hauptmenü (`TagForce3View.wantsPortrait()`), nicht im Duell und nicht während anderer Leseaufträge; ein Fehler lässt nur das Bild weg. `TagForce3Gx.portrait()` erzeugt eine unten und seitlich ausgeblendete Kopie (256 KB), `TagForce3Hub.CardPanel` zeichnet sie bilinear hinter den Kartenstapel, beschnitten vom inneren Rahmen. Textspalte ab 52 % der Breite, Kartenstapel bei 38,5 %.
+
 ## APK-Updater (0.5.0)
 
 Integrierter Updater unter **Einstellungen → System**, im vorhandenen Design: Zeile „Updates“ (Symbol Pfeil in Ablage, Strichstil der übrigen Symbole) mit installierter und verfügbarer Version, Zustand, den jeweils passenden Schaltflächen (höchstens drei gleichzeitig) und auf Wunsch dem Änderungsprotokoll; darunter der Schalter „Automatisch nach Updates suchen“ (Standard aus). Im Hauptmenü erscheint ein gefundenes Update dezent in Gold hinter dem Versionstitel („TagForce-Duo 0.5.0 · Update 0.5.1“); Antippen öffnet System. Farben, Schriften, Abstände, Menüs und das obere Display bleiben unverändert.

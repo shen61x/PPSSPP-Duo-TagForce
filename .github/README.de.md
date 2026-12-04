@@ -34,6 +34,7 @@ English version: [README.md](README.md)
 
 | Version | Stand |
 |---|---|
+| 0.6.0 | In Vorbereitung, noch nicht auf dem Gerät getestet: GX-Design für das untere Display (Hauptmenü mit Jaden Yuki aus dem Titelbild deiner eigenen Disc, Einstellungen, Deck-Rezepte). |
 | **0.5.0** | Aktuelle Version, auf dem AYN Thor getestet: integrierter Updater (Update von 0.4.0, GitHub-Abfrage, Downgrade-Schutz, vollständiges Update zwischen zwei Testversionen). |
 | 0.4.0 | Vorige Version, auf dem AYN Thor getestet (fünf europäische Sprachen, Automatik, gespeicherte Sprachwahl). |
 | 0.3.2 | Version mit Deckübernahme und fehlenden Karten (im Labor geprüft). |
@@ -72,6 +73,7 @@ Alle folgenden Funktionen sind umgesetzt und auf dem AYN Thor getestet (mit Vers
 
 **Unteres Display außerhalb von Duellen**
 - Hauptmenü mit Version, Bereitschaftsanzeige, Karte „Deck-Rezepte“ und Einstellungskacheln.
+- *GX-Design (0.6.0, noch nicht auf dem Gerät getestet)*: abgeschrägte Metallrahmen, dunkelblaue Verläufe und goldene Hervorhebungen; im Hauptmenü Jaden Yuki aus dem Titelbild deiner eigenen Disc hinter dem Kartenstapel. Wie die Kartenrückseiten wird das Bild zur Laufzeit von deiner Disc gelesen und ist weder Teil der APK noch dieses Repositorys.
 - *Deck-Rezepte*: die 462 Rezepte des Spiels von 125 Charakteren und dem Spieler, nach Charakter oder nach Typ, Eigenschaft, Strategie oder Kartenserie gruppiert, dazu die eigenen Decks des geladenen Spielstands und Favoriten. Suche (eigene Tastatur), Filter, Raster oder Liste, Haupt-/Extra-/Sidedeck, Monster/Zauber/Fallen, vorhandene und fehlende Karten sowie die Booster mit fester Kartenliste, die eine fehlende Karte enthalten.
 - Einstellungen mit Reitern für Anzeige, Duell (die Optionen des Spiels wie automatisches Ziehen, Animationen, Nachrichtentempo) und Spielhilfen.
 

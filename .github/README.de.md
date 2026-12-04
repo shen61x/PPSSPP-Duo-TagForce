@@ -143,7 +143,7 @@ Cocoon ab 3.12 kennt eigene Player. Lege für PlayStation Portable einen Player 
 
 ## Bauen
 
-Die APK entsteht aus diesem Repository mit Android-SDK 37, NDK 29.0.14206865, CMake 3.31.6 und Temurin-JDK 17.0.21.1+2. Die genauen, reproduzierbaren Schritte und das Signieren mit einem eigenen Schlüssel stehen in [tagforce/BUILDING.md](https://github.com/shen61x/PPSSPP-Duo-TagForce/blob/main/tagforce/BUILDING.md). Automatische Tests laufen bei jedem Push; Release-APKs baut und signiert der Maintainer, nie GitHub.
+Der Fedora-Build verwendet Android-SDK 37, NDK 29.0.14206865, CMake 3.31.6 und Temurin-JDK 17.0.21.1+2. Der manuelle GitHub-Workflow baut unsignierte APKs aus einem gewählten Quellcommit. Der Maintainer prüft das Artefakt und signiert Release-APKs lokal auf Fedora. Beide Buildwege und das Signieren mit einem eigenen Schlüssel sind in [tagforce/BUILDING.md](https://github.com/shen61x/PPSSPP-Duo-TagForce/blob/main/tagforce/BUILDING.md) beschrieben. Automatisierte Tests laufen bei Pushes auf `main`.
 
 ## Bekannte Einschränkungen
 
@@ -154,7 +154,7 @@ Die APK entsteht aus diesem Repository mit Android-SDK 37, NDK 29.0.14206865, CM
 - Spielhilfen und Deckfunktionen ändern den Spielstand im Speicher; dauerhaft erst nach dem Speichern im Spiel. Zuerst mit einer Kopie ausprobieren.
 - „Alle Partner freischalten“ gibt es nicht (keine unabhängige Bedingung gefunden), und 22 der 48 Booster bleiben „Ausverkauft“, bis das passende Kapitel erreicht ist (das entscheidet der Laden selbst).
 - Keine automatische Spielstandsicherung; Export und Import verwenden.
-- APKs aus GitHub Actions sind unsignierte Test-Builds und können keine installierte Version aktualisieren.
+- Actions-Artefakte enthalten unsignierte APKs zur lokalen Prüfung und Signierung.
 - Updater (0.5.0): Nach der Installation die App selbst neu starten. Unter Android 8.x kann die App die Signatur eines Updates eventuell nicht lesen und bietet dann keine Installation an; die APK dann von Hand installieren. Versionen vor 0.5.0 haben keinen Updater.
 
 ## Lizenz

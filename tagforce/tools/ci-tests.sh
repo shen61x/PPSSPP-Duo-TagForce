@@ -20,6 +20,8 @@ echo "== JNI signatures"
 python3 tools/check_jni.py
 echo "== Fedora build script"
 python3 tests/test-build-fedora.py
+echo "== Unsigned GitHub APK build checks"
+python3 tests/test-github-apk.py
 echo "== Publication check"
 python3 "$repo/tagforce/tools/check-publication.py" "$repo" --skip-commits
 echo "All TagForce-Duo host tests passed."

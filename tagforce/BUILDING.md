@@ -37,7 +37,7 @@ export ANDROID_HOME=/path/to/Android/Sdk
     -PtagforceSourceId="$(git rev-parse --short=12 HEAD)" :android:assembleDuoOptimized
 ```
 
-Result: `android/build/outputs/apk/duo/optimized/android-duo-optimized-unsigned.apk`. The official builds pass the first 12 characters of the patch SHA-256 as `tagforceSourceId` (shown in Settings → System → Version), so that value differs in your build.
+Result is `android/build/outputs/apk/duo/optimized/android-duo-optimized-unsigned.apk`. The Fedora build and the manual GitHub workflow pass the first 12 characters of the combined patch SHA-256 as `tagforceSourceId` (shown in Settings → System → Version). They also pass `tagforceMetadataDir` so the APK contains `assets/tagforce-duo-build.json`.
 
 ## 3. Sign with your own key
 
@@ -53,6 +53,8 @@ An APK signed with your own key cannot update an installed official release (And
 ## Maintainer build
 
 The maintainer builds releases with `tagforce/tools/build-fedora.sh --auto`, which reconstructs this exact source from the released patches, checks patch checksums, pinned submodules, the NDK used by CMake, manifest, permissions, ABI, JNI symbols, version, signing certificate (same as all previous releases) and that the APK contains no game data, then copies `TagForce-Duo-<version>-arm64.apk` to `~/Downloads`. The script expects the development layout of the TagForce-Duo project (`patches/`, `.local/`); see `RELEASING.md`.
+
+The maintainer can also dispatch **TagForce-Duo unsigned APK (manual)** on `main` with the full SHA of a reviewed source commit. The workflow reads the patch digests from the commit, recomputes its normalized source tree and assembles the clean detached checkout with the pinned Android packages and submodules. It records the actual Temurin 17 runtime, Gradle and AGP versions, the selected SDK packages, and the CMake and NDK compiler checks for arm64. The workflow publishes a short-lived Actions artifact. The maintainer verifies the download and checks the digests against the local patches before signing on Fedora. See [RELEASING.md](RELEASING.md#4-optional-github-build-and-local-signing).
 
 ## Updater test builds (maintainer only, never published)
 

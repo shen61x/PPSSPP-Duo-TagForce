@@ -154,7 +154,7 @@ Cocoon 3.12 and newer supports custom players. Create a player for the PlayStati
 
 ## Building
 
-The APK is built from this repository with the Android SDK 37, NDK 29.0.14206865, CMake 3.31.6 and Temurin JDK 17.0.21.1+2. See [tagforce/BUILDING.md](https://github.com/shen61x/PPSSPP-Duo-TagForce/blob/main/tagforce/BUILDING.md) for the exact, reproducible steps and for signing with your own key. Automated tests run on every push ([workflow](https://github.com/shen61x/PPSSPP-Duo-TagForce/blob/main/.github/workflows/tagforce-tests.yml)); release APKs are built and signed by the maintainer, never on GitHub.
+The Fedora build uses Android SDK 37, NDK 29.0.14206865, CMake 3.31.6 and Temurin JDK 17.0.21.1+2. The manual GitHub workflow builds unsigned APKs from a selected source commit. The maintainer verifies the artifact and signs release APKs locally on Fedora. See [tagforce/BUILDING.md](https://github.com/shen61x/PPSSPP-Duo-TagForce/blob/main/tagforce/BUILDING.md) for both builds and for signing with your own key. [Automated tests](https://github.com/shen61x/PPSSPP-Duo-TagForce/blob/main/.github/workflows/tagforce-tests.yml) run on pushes to `main`.
 
 ## Known limitations
 
@@ -165,7 +165,7 @@ The APK is built from this repository with the Android SDK 37, NDK 29.0.14206865
 - Game aids and deck functions change the save in memory; nothing is permanent until you save in the game. Use a copy of your save first.
 - "Unlock all partners" is not available (no independent unlock condition found), and 22 of the 48 booster packs stay "sold out" until the matching story chapter (the shop's own code decides).
 - No automatic save backups; use export and import.
-- APKs built by GitHub Actions are unsigned test builds and cannot update an installed release.
+- Actions artifacts contain unsigned APKs for local verification and signing.
 - Updater (0.5.0): after the installation, start the app again yourself. On Android 8.x the app may not be able to read an update's signature and then offers no installation; install the APK by hand. Versions before 0.5.0 have no updater.
 
 ## License

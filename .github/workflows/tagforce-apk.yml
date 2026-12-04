@@ -1,50 +1,109 @@
-# Manual, unsigned test build of the TagForce-Duo APK. It checks that the published source builds; the
-# APK is NOT signed and cannot update an installed release. Release APKs are signed by the maintainer
-# with a key that is never stored on GitHub (tagforce/RELEASING.md). Untested on GitHub runners so far.
+# Build a reviewed source commit. The resulting APK is unsigned and local signing is a separate step.
 name: TagForce-Duo unsigned APK (manual)
+run-name: Unsigned APK for ${{ inputs.source_commit }}
 
 on:
   workflow_dispatch:
+    inputs:
+      source_commit:
+        description: Full SHA of the approved TagForce-Duo source commit on main
+        required: true
+        type: string
 
 permissions:
   contents: read
 
+defaults:
+  run:
+    shell: bash
+
 jobs:
   apk:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 240
     env:
-      NDK_VERSION: 29.0.14206865
-      CMAKE_VERSION: 3.31.6
+      SDK_VERSION: '37.0'
+      BUILD_TOOLS_VERSION: '37.0.0'
+      NDK_VERSION: '29.0.14206865'
+      CMAKE_VERSION: '3.31.6'
+      GRADLE_VERSION: '9.7.1'
+      AGP_VERSION: '9.4.1'
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 1
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify the selected release source
+        env:
+          SOURCE_COMMIT: ${{ inputs.source_commit }}
+        run: |
+          output="$RUNNER_TEMP/tagforce-artifact"
+          source="$RUNNER_TEMP/tagforce-source"
+          mkdir "$output" "$RUNNER_TEMP/tagforce-metadata"
+          python3 tagforce/tools/github-apk.py source . "$SOURCE_COMMIT" "$GITHUB_SHA" > "$output/source.json"
+          git worktree add --detach "$source" "$SOURCE_COMMIT"
+          test "$(git -C "$source" rev-parse HEAD)" = "$SOURCE_COMMIT"
+          changes=$(git -C "$source" status --porcelain --untracked-files=all)
+          test -z "$changes"
+          printf 'TAGFORCE_SOURCE=%s\nTAGFORCE_OUTPUT=%s\n' "$source" "$output" >> "$GITHUB_ENV"
       - name: Pinned submodules needed by the Android build
         run: |
-          git submodule update --init --recursive --depth 1 --jobs 4 -- \
-            assets/debugger ext/OpenXR-SDK ext/SPIRV-Cross ext/aemu_postoffice ext/armips ext/cpu_features \
-            ext/discord-rpc ext/freetype ext/glslang ext/libadrenotools ext/libchdr ext/lua ext/miniupnp \
-            ext/nanosvg ext/rapidjson ext/rcheevos ext/zstd ffmpeg
+          cd "$TAGFORCE_SOURCE"
+          modules=(assets/debugger ext/OpenXR-SDK ext/SPIRV-Cross ext/aemu_postoffice ext/armips ext/cpu_features
+            ext/discord-rpc ext/freetype ext/glslang ext/libadrenotools ext/libchdr ext/lua ext/miniupnp
+            ext/nanosvg ext/rapidjson ext/rcheevos ext/zstd ffmpeg)
+          git submodule update --init --checkout --recursive --depth 1 --jobs 4 -- "${modules[@]}"
+          git submodule status --recursive -- "${modules[@]}" > "$TAGFORCE_OUTPUT/submodules.txt"
+          if grep -qE '^[+-U]' "$TAGFORCE_OUTPUT/submodules.txt"; then
+            cat "$TAGFORCE_OUTPUT/submodules.txt"
+            exit 1
+          fi
+          git submodule foreach --quiet --recursive 'changes=$(git status --porcelain --untracked-files=all) && test -z "$changes"'
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
       - name: Android SDK packages
         run: |
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;37.0.0" \
+          sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          # yes can receive SIGPIPE once sdkmanager has finished reading.
+          (set +o pipefail; yes | "$sdkmanager" --licenses > /dev/null)
+          "$sdkmanager" "platforms;android-$SDK_VERSION" "build-tools;$BUILD_TOOLS_VERSION" \
             "ndk;$NDK_VERSION" "cmake;$CMAKE_VERSION"
-      - name: Build (unsigned)
+      - name: Build unsigned and verify the outputs
+        id: build
         run: |
-          ./gradlew --no-daemon -Pandroid.builder.sdkDownload=false \
-            "-PtagforceSourceId=$(git rev-parse --short=12 HEAD)" :android:assembleDuoOptimized
-          apk=android/build/outputs/apk/duo/optimized/android-duo-optimized-unsigned.apk
-          name="TagForce-Duo-$(git rev-parse --short=12 HEAD)-arm64-unsigned.apk"
-          mv "$apk" "$name"
-          sha256sum "$name" | tee "$name.sha256"
+          cd "$TAGFORCE_SOURCE"
+          tools="$GITHUB_WORKSPACE/tagforce/tools"
+          metadata="$RUNNER_TEMP/tagforce-metadata"
+          patch_id=$(jq -er '.patch_sha256[:12]' "$TAGFORCE_OUTPUT/source.json")
+          version=$(jq -er '.version' "$TAGFORCE_OUTPUT/source.json")
+          commit=$(jq -er '.source_commit' "$TAGFORCE_OUTPUT/source.json")
+          name="TagForce-Duo-$version-${commit:0:12}-arm64-unsigned.apk"
+          ./gradlew --no-daemon --no-configuration-cache --init-script "$tools/github-apk.init.gradle" \
+            -Pandroid.builder.sdkDownload=false -Porg.gradle.java.installations.auto-download=false \
+            "-PtagforceSourceId=$patch_id" "-PtagforceMetadataDir=$metadata" :android:assembleDuoOptimized
+          python3 "$tools/github-apk.py" native . "$ANDROID_HOME" "$NDK_VERSION" "$CMAKE_VERSION" \
+            >> "$TAGFORCE_OUTPUT/toolchain.txt"
+          cp "$metadata/tagforce-duo-build.json" "$TAGFORCE_OUTPUT/"
+          mv android/build/outputs/apk/duo/optimized/android-duo-optimized-unsigned.apk "$TAGFORCE_OUTPUT/$name"
+          cd "$TAGFORCE_OUTPUT"
+          python3 "$tools/github-apk.py" apk "$name" source.json tagforce-duo-build.json \
+            "$ANDROID_HOME/build-tools/$BUILD_TOOLS_VERSION/aapt2" > apk-checks.txt
+          sha256sum -- "$name" | tee "$name.sha256"
+          printf 'apk=%s\n' "$name" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
         with:
-          name: tagforce-duo-unsigned-apk
-          path: TagForce-Duo-*-unsigned.apk*
+          name: tagforce-duo-unsigned-${{ github.run_id }}-${{ github.run_attempt }}
+          if-no-files-found: error
           retention-days: 14
+          path: |
+            ${{ env.TAGFORCE_OUTPUT }}/${{ steps.build.outputs.apk }}
+            ${{ env.TAGFORCE_OUTPUT }}/${{ steps.build.outputs.apk }}.sha256
+            ${{ env.TAGFORCE_OUTPUT }}/tagforce-duo-build.json
+            ${{ env.TAGFORCE_OUTPUT }}/source.json
+            ${{ env.TAGFORCE_OUTPUT }}/submodules.txt
+            ${{ env.TAGFORCE_OUTPUT }}/toolchain.txt
+            ${{ env.TAGFORCE_OUTPUT }}/apk-checks.txt

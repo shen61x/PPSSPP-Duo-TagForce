@@ -1,0 +1,52 @@
+// Record the toolchain of the Gradle invocation that assembles the APK.
+import groovy.json.JsonOutput
+import groovy.json.JsonSlurper
+
+gradle.projectsEvaluated {
+    def app = gradle.rootProject.project(':android')
+    def android = app.extensions.getByName('android')
+    def components = app.extensions.getByName('androidComponents')
+    def sdk = components.sdkComponents.sdkDirectory.get().asFile
+    def env = System.getenv()
+    def sdkVersion = env.SDK_VERSION
+    def buildTools = env.BUILD_TOOLS_VERSION
+    def ndk = env.NDK_VERSION
+    def cmake = env.CMAKE_VERSION
+
+    def sdkProperty = { String subdir, String key ->
+        def properties = new Properties()
+        new File(sdk, "${subdir}/source.properties").withInputStream { properties.load(it) }
+        properties.getProperty(key)
+    }
+    def platformApi = sdkProperty("platforms/android-${sdkVersion}", 'AndroidVersion.ApiLevel')
+    def platformRevision = sdkProperty("platforms/android-${sdkVersion}", 'Pkg.Revision')
+    def buildToolsRevision = sdkProperty("build-tools/${buildTools}", 'Pkg.Revision')
+    def ndkRevision = sdkProperty("ndk/${ndk}", 'Pkg.Revision')
+    def toolchain = [
+        jdk: "Temurin ${System.getProperty('java.runtime.version')}".toString(),
+        sdk: platformApi,
+        ndk: ndkRevision,
+        cmake: android.externalNativeBuild.cmake.version,
+        gradle: gradle.gradleVersion,
+        agp: components.pluginVersion.version,
+    ]
+    if (System.getProperty('java.vendor') != 'Eclipse Adoptium' ||
+        System.getProperty('java.specification.version') != '17' ||
+        sdk.canonicalFile != new File(env.ANDROID_HOME).canonicalFile ||
+        platformApi != sdkVersion || android.compileSdk != sdkVersion.split('\\.')[0].toInteger() ||
+        !platformRevision || android.buildToolsVersion != buildTools || buildToolsRevision != buildTools ||
+        android.ndkVersion != ndk || ndkRevision != ndk ||
+        toolchain.cmake != cmake || toolchain.gradle != env.GRADLE_VERSION || toolchain.agp != env.AGP_VERSION) {
+        throw new GradleException("Unexpected Android build toolchain: ${toolchain}")
+    }
+
+    def source = new JsonSlurper().parse(new File(env.TAGFORCE_OUTPUT, 'source.json'))
+    def metadata = source.subMap(['upstream_commit', 'source_tree', 'patch_sha256',
+                                  'integration_patch_sha256', 'test_apk_patch_sha256'])
+    metadata.toolchain = toolchain
+    def output = new File(app.property('tagforceMetadataDir').toString(), 'tagforce-duo-build.json')
+    output.setText(JsonOutput.prettyPrint(JsonOutput.toJson(metadata)) + '\n', 'UTF-8')
+    new File(env.TAGFORCE_OUTPUT, 'toolchain.txt').setText(
+        "Android SDK platform ${platformApi}, revision ${platformRevision}\nAndroid Build Tools ${buildToolsRevision}\n",
+        'UTF-8')
+}

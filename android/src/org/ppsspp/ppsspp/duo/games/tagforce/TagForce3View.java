@@ -4,8 +4,6 @@ package org.ppsspp.ppsspp.duo.games.tagforce;
 
 import android.content.Context;
 import android.graphics.Bitmap;
-import android.graphics.Typeface;
-import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.Button;
@@ -17,14 +15,16 @@ import org.ppsspp.ppsspp.R;
 
 /** A single card sheet between the LP bar and fixed duel information. */
 final class TagForce3View extends FrameLayout {
-	// Dark blue Tag Force panels with a thin light blue frame.
-	static final int BACKGROUND = 0xFF081226;
-	static final int PANEL = 0xFF10224A;
-	static final int INSET = 0xFF0B1834;
-	static final int BORDER = 0xFF4F7FC0;
-	static final int TEXT = 0xFFF2F5FC;
-	static final int MUTED = 0xFFB3C3DD;
-	static final int GOLD = 0xFFFFD84A;
+	// GX palette (TagForce3Gx): nearly black pages, navy panels, cyan frames, gold highlights.
+	// The second value of each pair is the 0.5.0 design (TagForce3Gx.ENABLED = false).
+	private static final boolean GX = TagForce3Gx.ENABLED;
+	static final int BACKGROUND = GX ? TagForce3Gx.VOID : 0xFF081226;
+	static final int PANEL = GX ? TagForce3Gx.NAVY : 0xFF10224A;
+	static final int INSET = GX ? TagForce3Gx.DEEP : 0xFF0B1834;
+	static final int BORDER = GX ? TagForce3Gx.CYAN_SOFT : 0xFF4F7FC0;
+	static final int TEXT = GX ? TagForce3Gx.TEXT : 0xFFF2F5FC;
+	static final int MUTED = GX ? TagForce3Gx.MUTED : 0xFFB3C3DD;
+	static final int GOLD = GX ? TagForce3Gx.GOLD : 0xFFFFD84A;
 	static final int NAME = 0xFFFFE15A;
 	static final int TYPE = 0xFF7CE38A;
 	static final int OWN = 0xFF4FE3D8;
@@ -50,7 +50,7 @@ final class TagForce3View extends FrameLayout {
 	TagForce3View(Context c, java.util.function.IntConsumer openSettings, java.util.function.IntConsumer decks, Runnable nextSpeed,
 			boolean largeText) {
 		super(c);
-		setBackgroundColor(BACKGROUND);
+		setBackground(TagForce3Gx.page(c));
 		main = column(c);
 		int gap = dp(c, 4);
 		main.setPadding(gap, gap, gap, gap);
@@ -107,7 +107,7 @@ final class TagForce3View extends FrameLayout {
 		hub.setVisibility(GONE);
 
 		pages = new FrameLayout(c);
-		pages.setBackgroundColor(BACKGROUND);
+		pages.setBackground(TagForce3Gx.page(c));
 		addView(pages, new LayoutParams(-1, -1));
 		pages.setVisibility(GONE);
 
@@ -140,6 +140,11 @@ final class TagForce3View extends FrameLayout {
 
 	boolean wantsCardBack() { return hub.getVisibility() == VISIBLE && !hub.hasCardBack(); }
 
+	/** GX main menu portrait from the disc (TagForce3Mod.loadPortrait); never wanted by the 0.5.0 look. */
+	void portrait(Bitmap image) { hub.portrait(image); }
+
+	boolean wantsPortrait() { return GX && hub.getVisibility() == VISIBLE && !hub.hasPortrait(); }
+
 	private TextView lp(LinearLayout bar, int heading, int color, int gravity) {
 		Context c = getContext();
 		LinearLayout block = column(c);
@@ -149,6 +154,7 @@ final class TagForce3View extends FrameLayout {
 		TextView value = label(c, 28, color, true);
 		value.setGravity(gravity);
 		value.setIncludeFontPadding(false);
+		TagForce3Gx.heading(value, true);
 		block.addView(caption, new LinearLayout.LayoutParams(-1, -2));
 		block.addView(value, new LinearLayout.LayoutParams(-1, -2));
 		bar.addView(block, new LinearLayout.LayoutParams(0, -2, 1));
@@ -287,7 +293,7 @@ final class TagForce3View extends FrameLayout {
 		TextView view = new TextView(c);
 		view.setTextSize(sp);
 		view.setTextColor(color);
-		if (bold) view.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+		if (bold) TagForce3Gx.strong(view);
 		return view;
 	}
 
@@ -296,19 +302,14 @@ final class TagForce3View extends FrameLayout {
 		button.setAllCaps(false);
 		button.setText(title);
 		button.setTextSize(15);
-		button.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+		TagForce3Gx.strong(button);
 		button.setMinHeight(dp(c, 44));
 		button.setMinimumHeight(dp(c, 44));
 		button.setMinWidth(0);
 		button.setMinimumWidth(0);
 		button.setPadding(dp(c, 10), dp(c, 4), dp(c, 10), dp(c, 4));
 		button.setStateListAnimator(null);
-		android.graphics.drawable.StateListDrawable states = new android.graphics.drawable.StateListDrawable();
-		states.addState(new int[] {-android.R.attr.state_enabled}, surface(c, INSET));
-		states.addState(new int[] {android.R.attr.state_pressed}, surface(c, 0xFF2A4F8E));
-		states.addState(new int[] {android.R.attr.state_focused}, surface(c, 0xFF1E3D73));
-		states.addState(new int[] {}, surface(c, 0xFF17346A));
-		button.setBackground(states);
+		button.setBackground(TagForce3Gx.states(c, surface(c, GX ? TagForce3Gx.NAVY_HI : 0xFF17346A), 8));
 		button.setTextColor(new android.content.res.ColorStateList(
 			new int[][] {{-android.R.attr.state_enabled}, {}}, new int[] {0xFF6F82A3, TEXT}));
 		button.setOnClickListener(v -> action.run());
@@ -321,26 +322,17 @@ final class TagForce3View extends FrameLayout {
 		view.setScrollbarFadingEnabled(false);
 		view.setScrollBarStyle(View.SCROLLBARS_INSIDE_OVERLAY);
 		if (android.os.Build.VERSION.SDK_INT >= 29) {
-			GradientDrawable thumb = new GradientDrawable();
-			thumb.setColor(0xCC4F7FC0);
-			thumb.setCornerRadius(dp(view.getContext(), 3));
-			GradientDrawable track = new GradientDrawable();
-			track.setColor(0x330B1834);
-			track.setCornerRadius(dp(view.getContext(), 3));
-			view.setVerticalScrollbarThumbDrawable(thumb);
-			view.setVerticalScrollbarTrackDrawable(track);
+			view.setVerticalScrollbarThumbDrawable(TagForce3Gx.thumb(view.getContext()));
+			view.setVerticalScrollbarTrackDrawable(TagForce3Gx.track(view.getContext()));
 			view.setScrollBarSize(dp(view.getContext(), 4));
 		}
 	}
 
 	static int dp(Context c, int value) { return Math.round(c.getResources().getDisplayMetrics().density * value); }
 
-	static GradientDrawable surface(Context c, int color) {
-		GradientDrawable drawable = new GradientDrawable();
-		drawable.setColor(color);
-		drawable.setCornerRadius(dp(c, 8));
-		drawable.setStroke(Math.max(1, dp(c, 1)), BORDER);
-		return drawable;
+	/** A framed surface in the panel colour given (TagForce3Gx frame, or the old rounded box). */
+	static android.graphics.drawable.Drawable surface(Context c, int color) {
+		return TagForce3Gx.box(c, color, BORDER, 8);
 	}
 
 	private static void setText(TextView view, String value) {

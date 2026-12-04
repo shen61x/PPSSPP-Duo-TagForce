@@ -9,7 +9,6 @@ import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.RectF;
 import android.graphics.Typeface;
-import android.graphics.drawable.GradientDrawable;
 import android.os.SystemClock;
 import android.text.TextUtils;
 import android.view.Gravity;
@@ -48,7 +47,9 @@ final class TagForce3SettingsView extends LinearLayout {
 	static final String[] OBSOLETE = {"fastDuels", "rememberedDuelOptions"};
 	private static final int[] FACTORS = {1, 2, 3, 5, 10};
 	private static final long CONFIRM_MS = 4000;
-	private static final int FRAME = 0xFF3FA4F0, SELECTED_ROW = 0xFF15305E, ON = 0xFFFFD84A, ROW = 0xFF0C1C40;
+	private static final boolean GX = TagForce3Gx.ENABLED;
+	private static final int FRAME = GX ? TagForce3Gx.CYAN : 0xFF3FA4F0, SELECTED_ROW = GX ? TagForce3Gx.NAVY_HI : 0xFF15305E,
+		ON = GX ? TagForce3Gx.GOLD : 0xFFFFD84A, ROW = GX ? 0xFF08173A : 0xFF0C1C40;
 
 	interface Features {
 		boolean ready();
@@ -127,20 +128,21 @@ final class TagForce3SettingsView extends LinearLayout {
 		super(c);
 		this.features = features;
 		setOrientation(VERTICAL);
-		setBackgroundColor(BACKGROUND);
+		setBackground(TagForce3Gx.page(c));
 		int pad = dp(c, 8);
 		setPadding(pad, pad, pad, pad);
 
 		LinearLayout header = row(c);
 		header.setGravity(Gravity.CENTER_VERTICAL);
 		header.addView(new TagForce3Icons.Glyph(c, Shape.SETTINGS, TEXT), new LayoutParams(dp(c, 30), dp(c, 30)));
-		TextView title = label(c, 22, TEXT, true);
+		TextView title = label(c, GX ? 24 : 22, TEXT, true);
 		title.setText(R.string.tagforce_settings);
-		title.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD_ITALIC));
+		TagForce3Gx.heading(title, true);
 		LayoutParams titleParams = new LayoutParams(0, -2, 1);
 		titleParams.leftMargin = dp(c, 8);
 		header.addView(title, titleParams);
-		TextView back = chip(c, c.getString(R.string.tagforce_back), close);
+		TextView back = chip(c, (GX ? "‹  " : "") + c.getString(R.string.tagforce_back), close);
+		back.setContentDescription(c.getString(R.string.tagforce_back));
 		header.addView(back, new LayoutParams(-2, dp(c, 44)));
 		addView(header, new LayoutParams(-1, -2));
 
@@ -183,6 +185,7 @@ final class TagForce3SettingsView extends LinearLayout {
 		addView(scroll, scrollParams);
 
 		LinearLayout info = row(c);
+		info.setGravity(Gravity.CENTER_VERTICAL);
 		info.setBackground(box(c, INSET, FRAME, 10));
 		int inner = dp(c, 8);
 		info.setPadding(inner, inner, inner, inner);
@@ -588,6 +591,8 @@ final class TagForce3SettingsView extends LinearLayout {
 		Context c = getContext();
 		long[] armed = {0};
 		TextView button = chip(c, c.getString(buttonText), () -> {});
+		// "Ausführen" as in the design: gold edge on navy (also in the fallback the chip stays as it was).
+		if (GX) button.setBackground(TagForce3Gx.states(c, TagForce3Gx.outline(c, GOLD, 8), 8));
 		button.setOnClickListener(v -> {
 			select(row);
 			long now = SystemClock.uptimeMillis();
@@ -628,31 +633,24 @@ final class TagForce3SettingsView extends LinearLayout {
 		chip.setGravity(Gravity.CENTER);
 		chip.setPadding(dp(c, 12), 0, dp(c, 12), 0);
 		chip.setMinWidth(dp(c, 44));
-		android.graphics.drawable.StateListDrawable states = new android.graphics.drawable.StateListDrawable();
-		states.addState(new int[] {-android.R.attr.state_enabled}, box(c, INSET, 0xFF2B4268, 8));
-		states.addState(new int[] {android.R.attr.state_pressed}, box(c, 0xFF2A4F8E, GOLD, 8));
-		states.addState(new int[] {}, box(c, 0xFF17346A, FRAME, 8));
-		chip.setBackground(states);
+		chip.setBackground(TagForce3Gx.states(c, box(c, GX ? TagForce3Gx.NAVY : 0xFF17346A, FRAME, 8), 8));
 		chip.setTextColor(new android.content.res.ColorStateList(new int[][] {{-android.R.attr.state_enabled}, {}},
-			new int[] {0xFF6F82A3, TEXT}));
+			new int[] {GX ? TagForce3Gx.OFF : 0xFF6F82A3, TEXT}));
 		chip.setClickable(true);
 		chip.setFocusable(true);
 		chip.setOnClickListener(v -> action.run());
 		return chip;
 	}
 
-	static GradientDrawable box(Context c, int fill, int stroke, int radius) {
-		GradientDrawable drawable = new GradientDrawable();
-		drawable.setColor(fill);
-		drawable.setCornerRadius(dp(c, radius));
-		drawable.setStroke(Math.max(1, dp(c, 1)), stroke);
-		return drawable;
+	/** The shared frame of all panels, rows and buttons (TagForce3Gx.box: GX frame or the old rounded box). */
+	static android.graphics.drawable.Drawable box(Context c, int fill, int stroke, int radius) {
+		return TagForce3Gx.box(c, fill, stroke, radius);
 	}
 
 	/** On/off switch drawn like the design: state text on the track, round knob at the side. */
 	private static final class Switch extends View {
 		private final Paint track = new Paint(Paint.ANTI_ALIAS_FLAG), knob = new Paint(Paint.ANTI_ALIAS_FLAG),
-			text = new Paint(Paint.ANTI_ALIAS_FLAG), frame = new Paint(Paint.ANTI_ALIAS_FLAG);
+			text = new Paint(Paint.ANTI_ALIAS_FLAG), frame = new Paint(Paint.ANTI_ALIAS_FLAG), glow = new Paint(Paint.ANTI_ALIAS_FLAG);
 		private final RectF bounds = new RectF();
 		private final String on, off;
 		private boolean state;
@@ -665,8 +663,10 @@ final class TagForce3SettingsView extends LinearLayout {
 			frame.setColor(FRAME);
 			frame.setStrokeWidth(Math.max(1, dp(c, 1)));
 			text.setTextAlign(Paint.Align.CENTER);
-			text.setTypeface(Typeface.DEFAULT_BOLD);
+			text.setTypeface(GX ? TagForce3Gx.strongFace() : Typeface.DEFAULT_BOLD);
 			text.setTextSize(dp(c, 14));
+			glow.setStyle(Paint.Style.STROKE);
+			glow.setStrokeWidth(dp(c, 4));
 			setClickable(true);
 			setFocusable(true);
 		}
@@ -690,14 +690,30 @@ final class TagForce3SettingsView extends LinearLayout {
 			float top = (h - trackH) / 2f, r = trackH / 2f;
 			bounds.set(0, top, trackW, top + trackH);
 			bounds.inset(1, 1);
-			track.setColor(!isEnabled() ? 0xFF0A1428 : state ? ON : 0xFF5A6A88);
-			canvas.drawRoundRect(bounds, r, r, track);
-			if (!state) canvas.drawRoundRect(bounds, r, r, frame);
+			if (GX) {
+				// GX: gold gradient track with a faint halo when on; dark track with a cyan edge when off.
+				if (isEnabled() && state) {
+					glow.setColor(0x40FFCC3E);
+					canvas.drawRoundRect(bounds, r, r, glow);
+					track.setShader(new android.graphics.LinearGradient(0, bounds.top, 0, bounds.bottom, TagForce3Gx.GOLD_HI,
+						TagForce3Gx.GOLD_LO, android.graphics.Shader.TileMode.CLAMP));
+				} else {
+					track.setShader(null);
+					track.setColor(isEnabled() ? 0xFF0B1A3C : 0xFF060D1E);
+				}
+				canvas.drawRoundRect(bounds, r, r, track);
+				frame.setColor(!isEnabled() ? 0xFF22385C : state ? TagForce3Gx.GOLD_EDGE : FRAME);
+				canvas.drawRoundRect(bounds, r, r, frame);
+			} else {
+				track.setColor(!isEnabled() ? 0xFF0A1428 : state ? ON : 0xFF5A6A88);
+				canvas.drawRoundRect(bounds, r, r, track);
+				if (!state) canvas.drawRoundRect(bounds, r, r, frame);
+			}
 			float knobRadius = r - dp(c, 4);
 			float cx = state ? trackW - r : r;
 			knob.setColor(isEnabled() ? 0xFFFFFFFF : 0xFF6F82A3);
 			canvas.drawCircle(cx, top + r, knobRadius, knob);
-			text.setColor(isEnabled() ? TEXT : 0xFF5D6F8E);
+			text.setColor(isEnabled() ? (GX && state ? TagForce3Gx.GOLD_HI : TEXT) : 0xFF5D6F8E);
 			text.setTextAlign(Paint.Align.LEFT);
 			canvas.drawText(state ? on : off, trackW + dp(c, 10), h / 2f - (text.descent() + text.ascent()) / 2, text);
 		}

@@ -33,7 +33,8 @@ import org.ppsspp.ppsspp.duo.games.tagforce.TagForce3Icons.Shape;
 final class TagForce3Hub extends LinearLayout {
 	/** Areas of the deck recipes, in the order of TagForce3DeckView's tabs. */
 	static final int CHARACTERS = 0, ARCHETYPES = 1, OWN = 2, FAVORITES = 3;
-	private static final int CYAN = 0xFF3FA4F0, PILL = 0xFF0E2350;
+	private static final boolean GX = TagForce3Gx.ENABLED;
+	private static final int CYAN = GX ? TagForce3Gx.CYAN : 0xFF3FA4F0, PILL = GX ? TagForce3Gx.NAVY : 0xFF0E2350;
 	private final TextView title, status, speed;
 	private final CardPanel card;
 	private final View[] buttons;
@@ -48,14 +49,15 @@ final class TagForce3Hub extends LinearLayout {
 
 		LinearLayout head = row(c);
 		head.setGravity(Gravity.CENTER_VERTICAL);
-		title = label(c, 20, TEXT, true);
+		title = label(c, GX ? 23 : 20, TEXT, true);
+		if (GX) TagForce3Gx.heading(title, false);
 		title.setSingleLine(true);
 		title.setEllipsize(TextUtils.TruncateAt.END);
 		// A found update (TagForce3Updater, automatic check) shows quietly after the version; it opens Settings → System.
 		title.setOnClickListener(v -> { if (!notice.isEmpty()) settings.accept(3); });
 		title.setClickable(false);
 		head.addView(title, new LayoutParams(0, -2, 1));
-		status = label(c, 14, TYPE, true);
+		status = label(c, GX ? 15 : 14, TYPE, true);
 		status.setGravity(Gravity.CENTER_VERTICAL | Gravity.END);
 		status.setSingleLine(true);
 		status.setEllipsize(TextUtils.TruncateAt.END);
@@ -66,11 +68,17 @@ final class TagForce3Hub extends LinearLayout {
 		card = new CardPanel(c);
 		LinearLayout text = column(c);
 		text.setGravity(Gravity.CENTER_VERTICAL);
-		TextView heading = label(c, 30, GOLD, true);
-		heading.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD_ITALIC));
+		TextView heading = label(c, GX ? 32 : 30, GOLD, true);
+		TagForce3Gx.heading(heading, false);
 		heading.setText(R.string.tagforce_deck_db);
 		heading.setSingleLine(true);
-		heading.setShadowLayer(dp(c, 4), 0, 0, 0x99FFB000);
+		heading.setShadowLayer(dp(c, GX ? 6 : 4), 0, 0, GX ? 0xAAFFA000 : 0x99FFB000);
+		if (GX) {
+			// Long names (Ricette dei mazzi) shrink instead of being cut.
+			heading.setSingleLine(false);
+			heading.setMaxLines(1);
+			heading.setAutoSizeTextTypeUniformWithConfiguration(20, 32, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
+		}
 		text.addView(heading, new LayoutParams(-1, -2));
 		TextView subtitle = label(c, 15, TEXT, false);
 		subtitle.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.ITALIC));
@@ -95,11 +103,11 @@ final class TagForce3Hub extends LinearLayout {
 			rowParams.topMargin = gap * 2;
 			text.addView(pillRow, rowParams);
 		}
-		TextView open = label(c, 18, BACKGROUND, true);
+		TextView open = label(c, GX ? 20 : 18, GX ? TagForce3Gx.INK : BACKGROUND, true);
 		open.setText(c.getString(R.string.tagforce_db_open) + "  ›");
 		open.setGravity(Gravity.CENTER);
 		open.setPadding(dp(c, 22), 0, dp(c, 22), 0);
-		open.setBackground(goldPill(c));
+		open.setBackground(TagForce3Gx.goldButton(c, 10));
 		open.setClickable(true);
 		open.setFocusable(true);
 		open.setContentDescription(c.getString(R.string.tagforce_deck_db) + ": " + c.getString(R.string.tagforce_db_open));
@@ -126,14 +134,23 @@ final class TagForce3Hub extends LinearLayout {
 			int tab = i;
 			LinearLayout tile = column(c);
 			tile.setGravity(Gravity.CENTER);
-			tile.setBackground(TagForce3SettingsView.box(c, 0xFF10285A, CYAN, 10));
+			tile.setBackground(GX ? TagForce3Gx.states(c, TagForce3SettingsView.box(c, PILL, CYAN, 10), 10)
+				: TagForce3SettingsView.box(c, 0xFF10285A, CYAN, 10));
 			tile.addView(new TagForce3Icons.Glyph(c, tileIcons[i], i == 2 ? GOLD : TEXT), new LayoutParams(dp(c, 32), dp(c, 32)));
-			TextView name = label(c, 16, TEXT, true);
+			TextView name = label(c, GX ? 17 : 16, TEXT, true);
 			name.setText(titles[i]);
 			name.setSingleLine(true);
 			name.setEllipsize(TextUtils.TruncateAt.END);
 			name.setGravity(Gravity.CENTER);
-			tile.addView(name, new LayoutParams(-1, -2));
+			if (GX) {
+				// Long names (Ayudas de juego, Aiuti di gioco) shrink to one line instead of being cut.
+				name.setSingleLine(false);
+				name.setMaxLines(1);
+				name.setAutoSizeTextTypeUniformWithConfiguration(12, 17, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
+				tile.addView(name, new LayoutParams(-1, dp(c, 26)));
+			} else {
+				tile.addView(name, new LayoutParams(-1, -2));
+			}
 			tile.setClickable(true);
 			tile.setFocusable(true);
 			tile.setContentDescription(c.getString(R.string.tagforce_settings) + ": " + c.getString(titles[i]));
@@ -147,11 +164,12 @@ final class TagForce3Hub extends LinearLayout {
 		tilesParams.topMargin = gap * 2;
 		addView(tiles, tilesParams);
 
-		speed = label(c, 16, TEXT, true);
+		speed = label(c, GX ? 17 : 16, TEXT, true);
 		speed.setGravity(Gravity.CENTER);
 		speed.setSingleLine(true);
 		speed.setEllipsize(TextUtils.TruncateAt.END);
-		speed.setBackground(TagForce3SettingsView.box(c, 0xFF14286A, CYAN, 10));
+		speed.setBackground(GX ? TagForce3Gx.states(c, TagForce3SettingsView.box(c, TagForce3Gx.DEEP, CYAN, 10), 10)
+			: TagForce3SettingsView.box(c, 0xFF14286A, CYAN, 10));
 		speed.setPadding(gap * 2, 0, gap * 2, 0);
 		speed.setClickable(true);
 		speed.setOnClickListener(v -> settings.accept(1));
@@ -208,22 +226,39 @@ final class TagForce3Hub extends LinearLayout {
 	/** The game's card back (database/cardalbum.ehp, dmy_card00.gim); null keeps the drawn backs. */
 	void cardBack(Bitmap image) { card.setBack(image); }
 
-	boolean hasCardBack() { return card.back != null; }
+	boolean hasCardBack() { return card.back() != null; }
+
+	/** GX: Jaden from the title screen of the player's disc (TagForce3Mod.loadPortrait), shown faded left of the cards. */
+	void portrait(Bitmap image) { card.setPortrait(image); }
+
+	boolean hasPortrait() { return card.portrait != null; }
 
 	private static View pill(Context c, Shape shape, int title, int iconColor, Runnable action) {
 		LinearLayout pill = row(c);
 		pill.setGravity(Gravity.CENTER);
-		android.graphics.drawable.StateListDrawable states = new android.graphics.drawable.StateListDrawable();
-		states.addState(new int[] {android.R.attr.state_pressed}, TagForce3SettingsView.box(c, 0xFF2A4F8E, GOLD, 20));
-		states.addState(new int[] {}, TagForce3SettingsView.box(c, PILL, CYAN, 20));
-		pill.setBackground(states);
+		if (GX) {
+			pill.setBackground(TagForce3Gx.states(c, TagForce3SettingsView.box(c, PILL, CYAN, 8), 8));
+		} else {
+			android.graphics.drawable.StateListDrawable states = new android.graphics.drawable.StateListDrawable();
+			states.addState(new int[] {android.R.attr.state_pressed}, TagForce3SettingsView.box(c, 0xFF2A4F8E, GOLD, 20));
+			states.addState(new int[] {}, TagForce3SettingsView.box(c, PILL, CYAN, 20));
+			pill.setBackground(states);
+		}
 		pill.setPadding(dp(c, 8), 0, dp(c, 8), 0);
 		pill.addView(new TagForce3Icons.Glyph(c, shape, iconColor), new LayoutParams(dp(c, 20), dp(c, 20)));
-		TextView text = label(c, 14, TEXT, true);
+		TextView text = label(c, GX ? 15 : 14, TEXT, true);
 		text.setText(title);
 		text.setSingleLine(true);
 		text.setEllipsize(TextUtils.TruncateAt.END);
 		LayoutParams textParams = new LayoutParams(-2, -2);
+		if (GX) {
+			// The text column leaves room for the portrait: long names (Personnages, Eigene Decks) shrink to fit.
+			text.setSingleLine(false);
+			text.setMaxLines(1);
+			text.setGravity(Gravity.CENTER);
+			text.setAutoSizeTextTypeUniformWithConfiguration(11, 15, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
+			textParams = new LayoutParams(0, dp(c, 24), 1);
+		}
 		textParams.leftMargin = dp(c, 6);
 		pill.addView(text, textParams);
 		pill.setClickable(true);
@@ -233,50 +268,56 @@ final class TagForce3Hub extends LinearLayout {
 		return pill;
 	}
 
-	private static android.graphics.drawable.Drawable goldPill(Context c) {
-		android.graphics.drawable.GradientDrawable normal = new android.graphics.drawable.GradientDrawable(
-			android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM, new int[] {0xFFFFE27A, 0xFFF2B21C});
-		normal.setCornerRadius(dp(c, 23));
-		normal.setStroke(Math.max(1, dp(c, 1)), 0xFFFFF0B0);
-		android.graphics.drawable.GradientDrawable pressed = new android.graphics.drawable.GradientDrawable(
-			android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM, new int[] {0xFFF2B21C, 0xFFD08A00});
-		pressed.setCornerRadius(dp(c, 23));
-		android.graphics.drawable.StateListDrawable states = new android.graphics.drawable.StateListDrawable();
-		states.addState(new int[] {android.R.attr.state_pressed}, pressed);
-		states.addState(new int[] {}, normal);
-		return states;
-	}
-
 	/**
-	 * The deck recipe card: dark blue gradient with a few light streaks, a blue and gold frame, three
-	 * stacked card backs on the left and the text column on the right. Drawn once per layout.
+	 * The deck recipe card. GX: a chamfered panel with a metal rim that runs from gold (left) to cyan
+	 * (right), a dark blue gradient, a fan of faint light rays and a gold glow behind three stacked card
+	 * backs on the left (the game's own back from the disc, or drawn ones), the text column on the right.
+	 * Shaders and paths are built when the size changes; nothing animates.
 	 */
 	private static final class CardPanel extends FrameLayout {
+		/** GX: shares of the width where the text column starts and the card stack is centred (the portrait is left of it). */
+		static final float TEXT_LEFT = 0.52f, CARDS_X = 0.385f;
 		private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG), stroke = new Paint(Paint.ANTI_ALIAS_FLAG),
-			glow = new Paint(Paint.ANTI_ALIAS_FLAG), image = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
-		private final RectF box = new RectF(), cardRect = new RectF();
-		private final Path path = new Path();
+			glow = new Paint(Paint.ANTI_ALIAS_FLAG), image = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG),
+			rays = new Paint(Paint.ANTI_ALIAS_FLAG), frame = new Paint(Paint.ANTI_ALIAS_FLAG), edge = new Paint(Paint.ANTI_ALIAS_FLAG),
+			streak = new Paint(Paint.ANTI_ALIAS_FLAG), back = new Paint(Paint.ANTI_ALIAS_FLAG), core = new Paint(Paint.ANTI_ALIAS_FLAG);
+		private final RectF box = new RectF(), cardRect = new RectF(), portraitRect = new RectF();
+		private final Path path = new Path(), outline = new Path(), inner = new Path(), fan = new Path(), streaks = new Path();
 		private final Rect source = new Rect();
-		private Bitmap back;
+		private Bitmap backImage;
+		/** GX: the faded portrait (TagForce3Gx.portrait) and the disc image it was made from, or null. */
+		Bitmap portrait;
+		private Bitmap portraitSource;
 		View text;
 
 		CardPanel(Context c) {
 			super(c);
 			setWillNotDraw(false);
-			stroke.setStyle(Paint.Style.STROKE);
+			for (Paint p : new Paint[] {stroke, frame, edge, streak}) p.setStyle(Paint.Style.STROKE);
+			frame.setStrokeJoin(Paint.Join.MITER);
+			edge.setStrokeJoin(Paint.Join.MITER);
 		}
 
 		void setBack(Bitmap bitmap) {
-			if (bitmap == back) return;
-			back = bitmap;
+			if (bitmap == backImage) return;
+			backImage = bitmap;
+			invalidate();
+		}
+
+		Bitmap back() { return backImage; }
+
+		void setPortrait(Bitmap bitmap) {
+			if (!GX || bitmap == portraitSource) return;
+			portraitSource = bitmap;
+			portrait = TagForce3Gx.portrait(bitmap);
 			invalidate();
 		}
 
 		@Override protected void onLayout(boolean changed, int l, int t, int r, int b) {
-			// The text column takes the right 58 %, the card stack the rest.
+			// The text column takes the right 58 % (GX: 48 %, the portrait and the card stack the rest).
 			int width = r - l, height = b - t;
 			if (text != null) {
-				int left = Math.round(width * 0.42f), pad = dp(getContext(), 12);
+				int left = Math.round(width * (GX ? TEXT_LEFT : 0.42f)), pad = dp(getContext(), 12);
 				int w = Math.max(0, width - left - pad);
 				text.measure(MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(height - 2 * pad, MeasureSpec.AT_MOST));
 				int top = Math.max(pad, (height - text.getMeasuredHeight()) / 2);
@@ -288,14 +329,83 @@ final class TagForce3Hub extends LinearLayout {
 			setMeasuredDimension(MeasureSpec.getSize(widthSpec), MeasureSpec.getSize(heightSpec));
 		}
 
+		@Override protected void onSizeChanged(int w, int h, int oldw, int oldh) {
+			super.onSizeChanged(w, h, oldw, oldh);
+			if (!GX || w <= 0 || h <= 0) return;
+			Context c = getContext();
+			float line = Math.max(1, dp(c, 1)), cut = dp(c, 22);
+			TagForce3Gx.chamfer(outline, line * 1.5f, line * 1.5f, w - line * 1.5f, h - line * 1.5f, cut);
+			TagForce3Gx.chamfer(inner, line * 4, line * 4, w - line * 4, h - line * 4, cut - line * 2);
+			fill.setShader(new LinearGradient(0, 0, w, h, new int[] {0xFF06102C, 0xFF0D2558, 0xFF071434}, new float[] {0f, 0.55f, 1f},
+				Shader.TileMode.CLAMP));
+			frame.setStrokeWidth(line * 2.4f);
+			frame.setShader(new LinearGradient(0, 0, w, h, new int[] {TagForce3Gx.GOLD_HI, TagForce3Gx.GOLD_LO, TagForce3Gx.METAL_LO,
+				TagForce3Gx.CYAN, 0xFF9DE6FF}, new float[] {0f, 0.28f, 0.5f, 0.78f, 1f}, Shader.TileMode.CLAMP));
+			edge.setStrokeWidth(line);
+			edge.setShader(new LinearGradient(0, 0, w, 0, new int[] {0x99FFCC3E, 0x3338C4FF, 0x9938C4FF}, null, Shader.TileMode.CLAMP));
+			// A fan of faint rays from behind the card stack.
+			float cx = w * CARDS_X, cy = h * 0.45f, reach = Math.max(w, h);
+			// Portrait: the face at a fifth of the width, a little taller than the panel, cut by the inner frame.
+			float size = h * 1.02f, left = w * 0.20f - size * 0.70f, top = h - size * 0.97f;
+			portraitRect.set(left, top, left + size, top + size);
+			fan.reset();
+			for (int i = 0; i < 9; i++) {
+				double a = -Math.PI * 0.95 + i * Math.PI * 0.21, d = 0.045;
+				fan.moveTo(cx, cy);
+				fan.lineTo(cx + (float)Math.cos(a - d) * reach, cy + (float)Math.sin(a - d) * reach);
+				fan.lineTo(cx + (float)Math.cos(a + d) * reach, cy + (float)Math.sin(a + d) * reach);
+				fan.close();
+			}
+			rays.setShader(new RadialGradient(cx, cy, w * 0.45f, new int[] {0x30FFE7A0, 0x1038C4FF, 0x0038C4FF}, new float[] {0f, 0.5f, 1f},
+				Shader.TileMode.CLAMP));
+			glow.setShader(new RadialGradient(cx, cy, h * 0.55f, new int[] {0x55FFB82E, 0x1838C4FF, 0x00000000}, new float[] {0f, 0.6f, 1f},
+				Shader.TileMode.CLAMP));
+			streak.setStrokeWidth(dp(c, 2));
+			streak.setShader(new LinearGradient(0, h, w, h * 0.4f, new int[] {0x0038C4FF, 0x4C7FE4FF, 0x0038C4FF}, null, Shader.TileMode.CLAMP));
+			streaks.reset();
+			for (int i = 0; i < 3; i++) {
+				streaks.moveTo(w * 0.05f, h * (0.98f - i * 0.06f));
+				streaks.quadTo(w * 0.55f, h * (0.62f - i * 0.08f), w * 1.0f, h * (0.30f + i * 0.05f));
+			}
+		}
+
 		@Override protected void onDraw(Canvas canvas) {
+			if (!GX) {
+				drawClassic(canvas);
+				return;
+			}
+			Context c = getContext();
+			float w = getWidth(), h = getHeight();
+			canvas.drawPath(outline, fill);
+			canvas.save();
+			canvas.clipPath(inner);
+			canvas.drawPath(fan, rays);
+			canvas.drawRect(0, 0, w, h, glow);
+			canvas.drawPath(streaks, streak);
+			if (portrait != null) {
+				source.set(0, 0, portrait.getWidth(), portrait.getHeight());
+				canvas.drawBitmap(portrait, source, portraitRect, image);
+			}
+			canvas.restore();
+			canvas.drawPath(outline, frame);
+			canvas.drawPath(inner, edge);
+			drawCards(canvas, w, h);
+			// Divider between the stack and the text: a slim cyan line that fades at both ends.
+			stroke.setStrokeWidth(Math.max(1, dp(c, 1)));
+			stroke.setShader(new LinearGradient(0, h * 0.15f, 0, h * 0.85f, new int[] {0x0038C4FF, 0x8838C4FF, 0x0038C4FF}, null,
+				Shader.TileMode.CLAMP));
+			canvas.drawLine(w * (TEXT_LEFT - 0.01f), h * 0.15f, w * (TEXT_LEFT - 0.01f), h * 0.85f, stroke);
+			stroke.setShader(null);
+		}
+
+		/** The 0.5.0 panel (TagForce3Gx.ENABLED = false). */
+		private void drawClassic(Canvas canvas) {
 			Context c = getContext();
 			float w = getWidth(), h = getHeight(), r = dp(c, 16), line = Math.max(1, dp(c, 2));
 			box.set(line, line, w - line, h - line);
 			fill.setShader(new LinearGradient(0, 0, w, h, new int[] {0xFF0B1A44, 0xFF123272, 0xFF0A1838}, null, Shader.TileMode.CLAMP));
 			canvas.drawRoundRect(box, r, r, fill);
 			fill.setShader(null);
-			// Light streaks: a few soft arcs, no animation.
 			stroke.setStrokeWidth(dp(c, 2));
 			int[] alphas = {0x50, 0x30, 0x22};
 			for (int i = 0; i < 3; i++) {
@@ -307,14 +417,12 @@ final class TagForce3Hub extends LinearLayout {
 				canvas.drawPath(path, stroke);
 			}
 			stroke.setShader(null);
-			// Frame: gold on the left, light blue on the right.
 			stroke.setStrokeWidth(line * 1.5f);
 			stroke.setShader(new LinearGradient(0, 0, w, 0, new int[] {0xFFFFD84A, 0xFFE8C060, 0xFF3FA4F0, 0xFF6FE8FF},
 				new float[] {0f, 0.35f, 0.7f, 1f}, Shader.TileMode.CLAMP));
 			canvas.drawRoundRect(box, r, r, stroke);
 			stroke.setShader(null);
 			drawCards(canvas, w, h);
-			// Divider between the stack and the text.
 			stroke.setStrokeWidth(Math.max(1, dp(c, 1)));
 			stroke.setColor(0x553FA4F0);
 			canvas.drawLine(w * 0.41f, h * 0.2f, w * 0.41f, h * 0.8f, stroke);
@@ -322,12 +430,15 @@ final class TagForce3Hub extends LinearLayout {
 
 		private void drawCards(Canvas canvas, float w, float h) {
 			Context c = getContext();
-			float cardH = Math.min(h * 0.62f, w * 0.30f / 0.69f), cardW = cardH * 0.69f;
-			float cx = w * 0.21f, cy = h * 0.47f;
-			// Soft gold glow under the stack.
-			glow.setShader(new RadialGradient(cx, cy + cardH * 0.52f, cardW * 1.4f, new int[] {0x66FFC840, 0x00FFC840}, null,
-				Shader.TileMode.CLAMP));
-			canvas.drawOval(cx - cardW * 1.4f, cy + cardH * 0.38f, cx + cardW * 1.4f, cy + cardH * 0.66f, glow);
+			// GX: a little smaller and further right, so the fanned stack stays inside the chamfered frame.
+			float cardH = GX ? Math.min(h * 0.50f, w * 0.24f / 0.69f) : Math.min(h * 0.62f, w * 0.30f / 0.69f), cardW = cardH * 0.69f;
+			float cx = w * (GX ? CARDS_X : 0.21f), cy = h * 0.47f;
+			if (!GX) {
+				// Soft gold glow under the stack.
+				glow.setShader(new RadialGradient(cx, cy + cardH * 0.52f, cardW * 1.4f, new int[] {0x66FFC840, 0x00FFC840}, null,
+					Shader.TileMode.CLAMP));
+				canvas.drawOval(cx - cardW * 1.4f, cy + cardH * 0.38f, cx + cardW * 1.4f, cy + cardH * 0.66f, glow);
+			}
 			float[] angles = {-16, -7, 4};
 			float[] dx = {-cardW * 0.42f, -cardW * 0.18f, cardW * 0.10f};
 			for (int i = 0; i < 3; i++) {
@@ -336,25 +447,26 @@ final class TagForce3Hub extends LinearLayout {
 				canvas.rotate(angles[i]);
 				cardRect.set(-cardW / 2, -cardH / 2, cardW / 2, cardH / 2);
 				float radius = dp(c, 4);
-				if (back != null) {
-					source.set(0, 0, back.getWidth(), back.getHeight());
+				if (backImage != null) {
+					source.set(0, 0, backImage.getWidth(), backImage.getHeight());
 					canvas.save();
 					path.reset();
 					path.addRoundRect(cardRect, radius, radius, Path.Direction.CW);
 					canvas.clipPath(path);
-					canvas.drawBitmap(back, source, cardRect, image);
+					canvas.drawBitmap(backImage, source, cardRect, image);
 					canvas.restore();
 				} else {
-					fill.setShader(new LinearGradient(0, -cardH / 2, 0, cardH / 2, new int[] {0xFF3A2414, 0xFF120804}, null,
+					// Drawn back (own design, no game art): dark bronze with a swirl of rings.
+					back.setShader(new LinearGradient(0, -cardH / 2, 0, cardH / 2, new int[] {0xFF3A2414, 0xFF120804}, null,
 						Shader.TileMode.CLAMP));
-					canvas.drawRoundRect(cardRect, radius, radius, fill);
-					fill.setShader(new RadialGradient(0, 0, cardW * 0.45f, new int[] {0xFF000000, 0xFF6A3A18, 0x00000000}, null,
+					canvas.drawRoundRect(cardRect, radius, radius, back);
+					core.setShader(new RadialGradient(0, 0, cardW * 0.45f, new int[] {0xFF000000, 0xFF6A3A18, 0x00000000}, null,
 						Shader.TileMode.CLAMP));
-					canvas.drawCircle(0, 0, cardW * 0.45f, fill);
-					fill.setShader(null);
+					canvas.drawCircle(0, 0, cardW * 0.45f, core);
 				}
+				stroke.setShader(null);
 				stroke.setStrokeWidth(Math.max(1, dp(c, 2)));
-				stroke.setColor(i == 2 ? 0xFFFFD84A : 0xFFB8C8E8);
+				stroke.setColor(i == 2 ? (GX ? TagForce3Gx.GOLD : 0xFFFFD84A) : 0xFFB8C8E8);
 				canvas.drawRoundRect(cardRect, radius, radius, stroke);
 				canvas.restore();
 			}

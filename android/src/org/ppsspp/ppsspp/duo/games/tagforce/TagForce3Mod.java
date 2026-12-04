@@ -52,6 +52,13 @@ public final class TagForce3Mod extends DuoMod implements TagForce3SettingsView.
 	/** Card album archive of the disc; its dmy_card00.gim is the card back (64 × 64, ISO listing 862,640 bytes). */
 	private static final String CARD_ALBUM = "disc0:/PSP_GAME/USRDIR/database/cardalbum.ehp";
 	private static final int CARD_ALBUM_SIZE = 862640;
+	/**
+	 * GX main menu portrait: Jaden of the title screen, main_title00018.gim (256 × 256, index 8) of
+	 * title_menu_e.ehp. All five title archives have it at the same place (ISO listing 3,588,128 bytes,
+	 * member at 1,145,328, 66,852 bytes); only this member is read, nothing is written or shipped.
+	 */
+	private static final String TITLE_MENU = "disc0:/PSP_GAME/USRDIR/title_menu/title_menu_e.ehp";
+	private static final int PORTRAIT_OFFSET = 1145328, PORTRAIT_SIZE = 66852;
 	private static final android.graphics.Rect FIELD_CROP = new android.graphics.Rect(TagForce3Profile.FIELD_CROP[0],
 		TagForce3Profile.FIELD_CROP[1], TagForce3Profile.FIELD_CROP[2], TagForce3Profile.FIELD_CROP[3]);
 	private static final ModuleAddress FIELD_FLAG = new ModuleAddress("modduel_draw", TagForce3Profile.FIELD_FLAGS, -1, 0);
@@ -119,6 +126,9 @@ public final class TagForce3Mod extends DuoMod implements TagForce3SettingsView.
 		/** Card back for the main menu (database/cardalbum.ehp, dmy_card00.gim), read once. */
 		Bitmap cardBack;
 		boolean cardBackTried;
+		/** GX main menu portrait (TITLE_MENU), read once after the card back. */
+		Bitmap portrait;
+		boolean portraitTried;
 		final EnumSet<Language> indexFailed = EnumSet.noneOf(Language.class);
 		final LruCache<Integer, Bitmap> images = new LruCache<Integer, Bitmap>(IMAGE_CACHE_BYTES) {
 			@Override protected int sizeOf(Integer id, Bitmap image) { return image.getAllocationByteCount(); }
@@ -402,7 +412,10 @@ public final class TagForce3Mod extends DuoMod implements TagForce3SettingsView.
 			openDecks(-1);
 		}
 		view.duel(duel, paused);
-		if (duel == null) loadCardBack(active, status, paused);
+		if (duel == null) {
+			loadCardBack(active, status, paused);
+			loadPortrait(active, status, paused);
+		}
 		view.current(duel != null ? duel.cardId : 0,
 			TagForce3Profile.currentStats(host.readMemoryWatches(active.epoch, TagForce3Profile.CURRENT_WATCH, 1)));
 		updateDuoField();
@@ -1355,6 +1368,26 @@ public final class TagForce3Mod extends DuoMod implements TagForce3SettingsView.
 			content.cardBack = back;
 			if (back != null) view.cardBack(back);
 			else Log.w(TAG, "Tag Force 3: card back unavailable: " + failure);
+		});
+	}
+
+	/** The GX main menu portrait, once per disc and after the card back (one read at a time); a failure leaves the stage without it. */
+	private void loadPortrait(RamState active, DuoStatus status, boolean paused) {
+		DiscContent content = active.disc;
+		if (content.portrait != null) {
+			view.portrait(content.portrait);
+			return;
+		}
+		if (content.portraitTried || !content.cardBackTried || paused || !status.isInGame() || active.pending || !view.wantsPortrait()) return;
+		content.portraitTried = true;
+		read(active, TITLE_MENU, PORTRAIT_OFFSET, PORTRAIT_SIZE, bytes -> {
+			Bitmap image = org.ppsspp.ppsspp.duo.games.GimImage.decode(bytes);
+			if (image == null || image.getWidth() != 256 || image.getHeight() != 256) throw new IllegalArgumentException("Titelbild");
+			return image;
+		}, (image, failure) -> {
+			content.portrait = image;
+			if (image != null) view.portrait(image);
+			else Log.w(TAG, "Tag Force 3: title portrait unavailable: " + failure);
 		});
 	}
 

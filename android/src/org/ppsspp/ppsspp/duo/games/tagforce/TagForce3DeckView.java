@@ -44,7 +44,9 @@ import org.ppsspp.ppsspp.duo.games.tagforce.TagForce3Icons.Shape;
  */
 final class TagForce3DeckView extends FrameLayout {
 	static final int MONSTER = 0xFFE0862E, SPELL = 0xFF23A56F, TRAP = 0xFFA455D6;
-	private static final int FRAME = 0xFF3FA4F0, SELECTED_ROW = 0xFF15305E, MISSING = 0xFFFF6B6B, OWNED = 0xFF7CE38A;
+	private static final boolean GX = TagForce3Gx.ENABLED;
+	private static final int FRAME = GX ? TagForce3Gx.CYAN : 0xFF3FA4F0, SELECTED_ROW = GX ? TagForce3Gx.NAVY_HI : 0xFF15305E,
+		MISSING = 0xFFFF6B6B, OWNED = 0xFF7CE38A;
 	private static final int FUSION = 0xFF8E5BD8, SYNCHRO = 0xFFE8EEF8, RITUAL = 0xFF4F86E0;
 
 	/** Data the database shows. Everything is read-only; null means "not there yet" and requests it. */
@@ -160,7 +162,7 @@ final class TagForce3DeckView extends FrameLayout {
 	TagForce3DeckView(Context c, Source source, Runnable close) {
 		super(c);
 		this.source = source;
-		setBackgroundColor(BACKGROUND);
+		setBackground(TagForce3Gx.page(c));
 		LinearLayout column = column(c);
 		int pad = dp(c, 6);
 		column.setPadding(pad, pad, pad, pad);
@@ -169,7 +171,8 @@ final class TagForce3DeckView extends FrameLayout {
 		LinearLayout header = row(c);
 		header.setGravity(Gravity.CENTER_VERTICAL);
 		header.addView(new TagForce3Icons.Glyph(c, Shape.DECKS, GOLD), new LinearLayout.LayoutParams(dp(c, 28), dp(c, 28)));
-		TextView title = label(c, 20, GOLD, true);
+		TextView title = label(c, GX ? 22 : 20, GOLD, true);
+		TagForce3Gx.heading(title, GX);
 		title.setText(R.string.tagforce_deck_db);
 		title.setSingleLine(true);
 		title.setEllipsize(TextUtils.TruncateAt.END);
@@ -285,7 +288,7 @@ final class TagForce3DeckView extends FrameLayout {
 		column.addView(status, statusParams);
 
 		overlay = new FrameLayout(c);
-		overlay.setBackgroundColor(0xE6081226);
+		overlay.setBackgroundColor(GX ? 0xE601040B : 0xE6081226);
 		overlay.setClickable(true);
 		overlay.setVisibility(GONE);
 		addView(overlay, new LayoutParams(-1, -1));
@@ -446,10 +449,12 @@ final class TagForce3DeckView extends FrameLayout {
 		for (int i = 0; i < tabs.getChildCount(); i++) {
 			LinearLayout button = (LinearLayout)tabs.getChildAt(i);
 			boolean active = button.getTag() == state.tab;
-			button.setBackground(active ? TagForce3SettingsView.box(c, SELECTED_ROW, GOLD, 8) : null);
+			// GX: the active tab is gold like the settings tabs; the old design framed it in gold.
+			button.setBackground(active ? TagForce3SettingsView.box(c, GX ? GOLD : SELECTED_ROW, GOLD, 8) : null);
 			button.setSelected(active);
-			((TagForce3Icons.Glyph)button.getChildAt(0)).setColor(active ? GOLD : TEXT);
-			((TextView)button.getChildAt(1)).setTextColor(active ? GOLD : TEXT);
+			int color = active ? (GX ? TagForce3Gx.INK : GOLD) : TEXT;
+			((TagForce3Icons.Glyph)button.getChildAt(0)).setColor(color);
+			((TextView)button.getChildAt(1)).setTextColor(color);
 		}
 		filterIcon.setColor(state.filter == Filter.ALL ? TEXT : GOLD);
 		viewIcon.setShape(state.grid ? Shape.LIST : Shape.GRID);
@@ -714,7 +719,7 @@ final class TagForce3DeckView extends FrameLayout {
 			chip.setEllipsize(TextUtils.TruncateAt.END);
 			if (dimension == state.dimension) {
 				chip.setBackground(TagForce3SettingsView.box(c, GOLD, GOLD, 8));
-				chip.setTextColor(BACKGROUND);
+				chip.setTextColor(GX ? TagForce3Gx.INK : BACKGROUND);
 			}
 			LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, dp(c, 34), 1);
 			params.leftMargin = chips.getChildCount() == 0 ? 0 : dp(c, 3);
@@ -742,7 +747,7 @@ final class TagForce3DeckView extends FrameLayout {
 			chip.setEnabled(count > 0);
 			if (section == state.section) {
 				chip.setBackground(TagForce3SettingsView.box(c, GOLD, GOLD, 8));
-				chip.setTextColor(BACKGROUND);
+				chip.setTextColor(GX ? TagForce3Gx.INK : BACKGROUND);
 			} else if (section == Section.MISSING && count > 0) {
 				chip.setTextColor(MISSING);
 			}
@@ -761,7 +766,8 @@ final class TagForce3DeckView extends FrameLayout {
 			TextView take = TagForce3SettingsView.chip(c, c.getString(R.string.tagforce_db_take), () -> openTakeover(deck));
 			take.setTextSize(13);
 			take.setTextColor(GOLD);
-			take.setBackground(TagForce3SettingsView.box(c, SELECTED_ROW, GOLD, 8));
+			take.setBackground(GX ? TagForce3Gx.states(c, TagForce3Gx.outline(c, GOLD, 8), 8)
+				: TagForce3SettingsView.box(c, SELECTED_ROW, GOLD, 8));
 			take.setPadding(dp(c, 10), 0, dp(c, 10), 0);
 			take.setMinWidth(0);
 			take.setSingleLine(true);
@@ -937,7 +943,7 @@ final class TagForce3DeckView extends FrameLayout {
 		for (Item i : items) if (i.kind == Item.CARD) cardCount++;
 		position.setText(c.getString(R.string.tagforce_db_position, selected + 1, cardCount));
 		TagForce3Data.Card card = source.card(item.card);
-		TextView name = label(c, 15, BACKGROUND, true);
+		TextView name = label(c, 15, GX ? TagForce3Gx.INK : BACKGROUND, true);
 		name.setBackground(TagForce3SettingsView.box(c, GOLD, GOLD, 6));
 		name.setPadding(dp(c, 6), dp(c, 2), dp(c, 6), dp(c, 2));
 		name.setMaxLines(2);
@@ -1068,7 +1074,13 @@ final class TagForce3DeckView extends FrameLayout {
 			if (item.kind == Item.DECK) open(item.deck);
 			else tap(selected);
 		});
-		open.setTextColor(GOLD);
+		if (GX) {
+			// The call to action of a preview: gold like "Öffnen" in the main menu.
+			open.setBackground(TagForce3Gx.goldButton(c, 8));
+			open.setTextColor(TagForce3Gx.INK);
+		} else {
+			open.setTextColor(GOLD);
+		}
 		return open;
 	}
 
@@ -1105,7 +1117,7 @@ final class TagForce3DeckView extends FrameLayout {
 		LinearLayout box = column(c);
 		box.setGravity(Gravity.CENTER);
 		box.setBackground(TagForce3SettingsView.box(c, INSET, color, 6));
-		TextView title = label(c, 12, BACKGROUND, true);
+		TextView title = label(c, 12, GX ? TagForce3Gx.INK : BACKGROUND, true);
 		title.setText(label);
 		title.setGravity(Gravity.CENTER);
 		title.setSingleLine(true);
@@ -1240,7 +1252,8 @@ final class TagForce3DeckView extends FrameLayout {
 		box.setBackground(TagForce3SettingsView.box(c, PANEL, GOLD, 10));
 		int pad = dp(c, 8);
 		box.setPadding(pad, pad, pad, pad);
-		TextView title = label(c, 17, GOLD, true);
+		TextView title = label(c, GX ? 19 : 17, GOLD, true);
+		TagForce3Gx.heading(title, GX);
 		title.setText(R.string.tagforce_db_filter);
 		box.addView(title, new LinearLayout.LayoutParams(-1, -2));
 		int[] labels = {R.string.tagforce_db_filter_all, R.string.tagforce_db_fusion, R.string.tagforce_db_synchro,
@@ -1254,7 +1267,7 @@ final class TagForce3DeckView extends FrameLayout {
 			option.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
 			if (filter == state.filter) {
 				option.setBackground(TagForce3SettingsView.box(c, GOLD, GOLD, 8));
-				option.setTextColor(BACKGROUND);
+				option.setTextColor(GX ? TagForce3Gx.INK : BACKGROUND);
 			}
 			if (filter == Filter.COMPLETE && !source.collectionKnown()) option.setEnabled(false);
 			LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, dp(c, 42));
@@ -1320,7 +1333,8 @@ final class TagForce3DeckView extends FrameLayout {
 		LinearLayout head = row(c);
 		head.setGravity(Gravity.CENTER_VERTICAL);
 		head.addView(new TagForce3Icons.Glyph(c, Shape.MY_DECK, GOLD), new LinearLayout.LayoutParams(dp(c, 26), dp(c, 26)));
-		TextView title = label(c, 18, GOLD, true);
+		TextView title = label(c, GX ? 20 : 18, GOLD, true);
+		TagForce3Gx.heading(title, GX);
 		title.setText(R.string.tagforce_take_title);
 		LinearLayout.LayoutParams titleParams = new LinearLayout.LayoutParams(0, -2, 1);
 		titleParams.leftMargin = dp(c, 6);
@@ -1420,8 +1434,8 @@ final class TagForce3DeckView extends FrameLayout {
 			source.takeOver(deck, name, finalWithoutBackup);
 		});
 		confirm.setEnabled(ready);
-		confirm.setTextColor(ready ? BACKGROUND : MUTED);
-		if (ready) confirm.setBackground(TagForce3SettingsView.box(c, GOLD, GOLD, 8));
+		confirm.setTextColor(ready ? (GX ? TagForce3Gx.INK : BACKGROUND) : MUTED);
+		if (ready) confirm.setBackground(GX ? TagForce3Gx.goldButton(c, 8) : TagForce3SettingsView.box(c, GOLD, GOLD, 8));
 		LinearLayout.LayoutParams confirmParams = new LinearLayout.LayoutParams(0, dp(c, 46), 2);
 		confirmParams.leftMargin = dp(c, 4);
 		actions.addView(confirm, confirmParams);
@@ -1571,8 +1585,8 @@ final class TagForce3DeckView extends FrameLayout {
 	private View bindRow(Item item, int position, Row row) {
 		Context c = getContext();
 		boolean active = position == selected;
-		row.setBackground(item.kind == Item.MESSAGE ? null
-			: TagForce3SettingsView.box(c, active ? SELECTED_ROW : INSET, active ? GOLD : BORDER, 8));
+		if (item.kind == Item.MESSAGE) noFrame(row);
+		else frame(row, active ? SELECTED_ROW : INSET, active ? GOLD : BORDER, 8);
 		row.picture.setVisibility(item.kind == Item.MESSAGE ? GONE : VISIBLE);
 		row.image.setImageBitmap(null);
 		row.initials.setText("");
@@ -1632,7 +1646,7 @@ final class TagForce3DeckView extends FrameLayout {
 			case Item.CARD -> {
 				TagForce3Data.Brief brief = source.brief(item.card);
 				row.image.setImageBitmap(source.thumb(item.card));
-				row.picture.setBackground(TagForce3SettingsView.box(c, BACKGROUND, frameColor(brief), 4));
+				frame(row.picture, BACKGROUND, frameColor(brief), 4);
 				row.title.setText(brief != null ? brief.name : "");
 				TagForce3Data.Card card = source.card(item.card);
 				row.subtitle.setText(card == null ? "" : card.monster
@@ -1646,8 +1660,26 @@ final class TagForce3DeckView extends FrameLayout {
 			}
 			default -> {}
 		}
-		if (item.kind != Item.CARD) row.picture.setBackground(null);
+		if (item.kind != Item.CARD) noFrame(row.picture);
 		return row;
+	}
+
+	/**
+	 * Gives a recycled list row or tile its frame, but only when the colours change: rows are rebound
+	 * on every scroll step, and a new frame would rebuild its paths and gradients each time. The key
+	 * sits in the view's tag (rows and tiles use no other tag).
+	 */
+	private static void frame(View view, int fill, int stroke, int radius) {
+		Long key = ((long)fill << 32) ^ (stroke & 0xFFFFFFFFL) ^ ((long)radius << 58);
+		if (key.equals(view.getTag())) return;
+		view.setTag(key);
+		view.setBackground(TagForce3SettingsView.box(view.getContext(), fill, stroke, radius));
+	}
+
+	private static void noFrame(View view) {
+		if (view.getTag() == null && view.getBackground() == null) return;
+		view.setTag(null);
+		view.setBackground(null);
 	}
 
 	/** One tile: card art (or deck cover) with a frame in the card's colour and the number of copies. */
@@ -1664,16 +1696,16 @@ final class TagForce3DeckView extends FrameLayout {
 			image.setPadding(pad, pad, pad, pad);
 			addView(image, new LayoutParams(-1, -1));
 			missing = new View(c);
-			missing.setBackgroundColor(0x99081226);
+			missing.setBackgroundColor(GX ? 0x9901040B : 0x99081226);
 			addView(missing, new LayoutParams(-1, -1));
 			caption = label(c, 10, TEXT, true);
-			caption.setBackgroundColor(0xCC081226);
+			caption.setBackgroundColor(GX ? 0xD901040B : 0xCC081226);
 			caption.setSingleLine(true);
 			caption.setEllipsize(TextUtils.TruncateAt.END);
 			caption.setGravity(Gravity.CENTER);
 			addView(caption, new LayoutParams(-1, -2, Gravity.BOTTOM));
 			badge = label(c, 11, TEXT, true);
-			badge.setBackground(TagForce3SettingsView.box(c, 0xEE081226, BORDER, 4));
+			badge.setBackground(TagForce3SettingsView.box(c, GX ? 0xEE01040B : 0xEE081226, BORDER, 4));
 			badge.setPadding(dp(c, 3), 0, dp(c, 3), 0);
 			LayoutParams badgeParams = new LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.END);
 			badgeParams.setMargins(0, 0, dp(c, 2), dp(c, 2));
@@ -1694,7 +1726,7 @@ final class TagForce3DeckView extends FrameLayout {
 		if (item.kind == Item.CARD) {
 			TagForce3Data.Brief brief = source.brief(item.card);
 			tile.image.setImageBitmap(source.thumb(item.card));
-			tile.setBackground(TagForce3SettingsView.box(c, BACKGROUND, active ? GOLD : frameColor(brief), 4));
+			frame(tile, BACKGROUND, active ? GOLD : frameColor(brief), 4);
 			tile.badge.setText("×" + item.count);
 			tile.badge.setVisibility(VISIBLE);
 			int copies = source.copies(item.card);
@@ -1706,14 +1738,14 @@ final class TagForce3DeckView extends FrameLayout {
 		} else if (item.kind == Item.DECK) {
 			Summary summary = source.index().summary(item.deck, source::brief);
 			tile.image.setImageBitmap(source.thumb(summary.cover));
-			tile.setBackground(TagForce3SettingsView.box(c, BACKGROUND, active ? GOLD : BORDER, 4));
+			frame(tile, BACKGROUND, active ? GOLD : BORDER, 4);
 			String name = source.database().deckName(source.language(), item.deck);
 			tile.caption.setText(name);
 			tile.caption.setVisibility(VISIBLE);
 			tile.setContentDescription(name);
 		} else {
 			tile.image.setImageBitmap(null);
-			tile.setBackground(null);
+			noFrame(tile);
 			tile.caption.setText(item.title);
 			tile.caption.setVisibility(VISIBLE);
 		}

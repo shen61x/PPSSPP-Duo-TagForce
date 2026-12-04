@@ -2,7 +2,9 @@
 
 All versions are based on PPSSPP-Duo `duo-v0.13.0` (`341cf6d6`). "Device" means tested by the maintainer on the AYN Thor; "lab" means tested with the libretro core and copies of a test save.
 
-## 0.6.0 – automated (device test pending)
+## 0.6.0 – automated (published before the device test)
+
+Published at the maintainer's explicit request before the device test, so that it can be installed through the built-in updater. Not yet tested on the AYN Thor.
 
 **Tested**
 - Automated: all host tests of 0.5.0 (cards, game functions, saves, deck recipes, updater, Cocoon, crop, patches), interface texts in five languages, Android API type check with and without the new design, JNI names, reproducible source tree; the title-screen image is decoded by the app's own decoder from all five language archives of the disc.

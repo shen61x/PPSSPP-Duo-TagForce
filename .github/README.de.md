@@ -34,8 +34,8 @@ English version: [README.md](README.md)
 
 | Version | Stand |
 |---|---|
-| 0.6.0 | In Vorbereitung, noch nicht auf dem Gerät getestet: GX-Design für das untere Display (Hauptmenü mit Jaden Yuki aus dem Titelbild deiner eigenen Disc, Einstellungen, Deck-Rezepte). |
-| **0.5.0** | Aktuelle Version, auf dem AYN Thor getestet: integrierter Updater (Update von 0.4.0, GitHub-Abfrage, Downgrade-Schutz, vollständiges Update zwischen zwei Testversionen). |
+| **0.6.0** | Aktuelle Version, **noch nicht auf dem Gerät getestet** (vor der Geräteabnahme veröffentlicht): GX-Design für das untere Display (Hauptmenü mit Jaden Yuki aus dem Titelbild deiner eigenen Disc, Einstellungen, Deck-Rezepte). |
+| 0.5.0 | Vorige Version, auf dem AYN Thor getestet: integrierter Updater (Update von 0.4.0, GitHub-Abfrage, Downgrade-Schutz, vollständiges Update zwischen zwei Testversionen). |
 | 0.4.0 | Vorige Version, auf dem AYN Thor getestet (fünf europäische Sprachen, Automatik, gespeicherte Sprachwahl). |
 | 0.3.2 | Version mit Deckübernahme und fehlenden Karten (im Labor geprüft). |
 | 0.3.1 | Auf dem AYN Thor getestet; nicht als GitHub-Release veröffentlicht. |

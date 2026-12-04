@@ -216,6 +216,20 @@ class NativeTests(Fixture):
         with self.assertRaisesRegex(ValueError, "pinned CMAKE_C_COMPILER"):
             check(self.work, sdk, "29", "3.31.6")
 
+        # Android's CMake toolchain records its normal compiler variables in generated files.
+        cache.write_text(f"CMAKE_COMMAND:INTERNAL={cmake}\n")
+        compilers = cache.parent / "CMakeFiles/3.31.6"
+        compilers.mkdir(parents=True)
+        c_compiler = compilers / "CMakeCCompiler.cmake"
+        c_compiler.write_text(f'set(CMAKE_C_COMPILER "{ndk}/clang")\n')
+        (compilers / "CMakeCXXCompiler.cmake").write_text(f'set(CMAKE_CXX_COMPILER "{ndk}/clang++")\n')
+        with patch.dict(GLOBALS, run=lambda tool, flag: "cmake version 3.31.6" if tool == cmake else "Android clang"):
+            with contextlib.redirect_stdout(io.StringIO()):
+                check(self.work, sdk, "29", "3.31.6")
+        c_compiler.write_text('set(CMAKE_C_COMPILER "/opt/other/clang")\n')
+        with self.assertRaisesRegex(ValueError, "CMakeCCompiler.cmake does not use pinned"):
+            check(self.work, sdk, "29", "3.31.6")
+
 
 if __name__ == "__main__":
     unittest.main()

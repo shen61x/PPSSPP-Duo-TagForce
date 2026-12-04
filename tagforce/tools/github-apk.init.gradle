@@ -2,6 +2,15 @@
 import groovy.json.JsonOutput
 import groovy.json.JsonSlurper
 
+// Use the pinned Protobuf plugin from Maven Central when the Plugin Portal marker is unavailable.
+gradle.beforeSettings { settings ->
+    settings.pluginManagement.resolutionStrategy.eachPlugin { plugin ->
+        if (plugin.requested.id.id == 'com.google.protobuf' && plugin.requested.version != null) {
+            plugin.useModule("com.google.protobuf:protobuf-gradle-plugin:${plugin.requested.version}")
+        }
+    }
+}
+
 gradle.projectsEvaluated {
     def app = gradle.rootProject.project(':android')
     def android = app.extensions.getByName('android')

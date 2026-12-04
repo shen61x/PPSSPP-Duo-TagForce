@@ -87,12 +87,19 @@ def native_evidence(source, sdk, ndk_version, cmake_version):
     require(caches, "CMake cache for arm64-v8a is missing")
     for cache in caches:
         contents = cache.read_text()
-        for key, executable in (("CMAKE_C_COMPILER", ndk_bin / "clang"),
-                                ("CMAKE_CXX_COMPILER", ndk_bin / "clang++"),
-                                ("CMAKE_COMMAND", cmake)):
+        compilers = cache.parent / "CMakeFiles" / cmake_version
+        for key, executable, compiler_file in (("CMAKE_C_COMPILER", ndk_bin / "clang", "CMakeCCompiler.cmake"),
+                                               ("CMAKE_CXX_COMPILER", ndk_bin / "clang++", "CMakeCXXCompiler.cmake"),
+                                               ("CMAKE_COMMAND", cmake, None)):
             match = re.search(rf"(?m)^{key}:[^=]+=(.+)$", contents)
-            require(match and Path(match[1]).resolve() == executable.resolve(),
-                    f"{cache.relative_to(source)} does not use pinned {key}")
+            evidence = cache
+            # The Android toolchain can set a normal CMake variable outside CMakeCache.txt.
+            if compiler_file and (compilers / compiler_file).is_file():
+                evidence = compilers / compiler_file
+                match = re.search(rf'(?m)^set\({key} "([^"]+)"\)$', evidence.read_text())
+            actual = match[1] if match else "(missing)"
+            require(match and Path(actual).resolve() == executable.resolve(),
+                    f"{evidence.relative_to(source)} does not use pinned {key}: {actual}, expected {executable}")
         print(f"{cache.relative_to(source)}: NDK {ndk_version}, CMake {cmake_version}")
     cmake_version_line = run(cmake, "--version").splitlines()[0]
     require(cmake_version_line == f"cmake version {cmake_version}", "Unexpected CMake executable version")
